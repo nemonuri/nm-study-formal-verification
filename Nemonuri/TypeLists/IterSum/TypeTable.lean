@@ -618,6 +618,18 @@ def range (tt: TypeTable Ty tys) : List (TypeInfo Ty tys) := --List.range tt.len
   ns.pmap (fun n lm1 => tt.get (Fin.mk n lm1)) (by subst ns; intro n; dsimp [length]; simp)
 
 
+theorem range_complete (tt: TypeTable Ty tys) (ti: TypeInfo Ty tys) : ti ∈ tt.range := by
+  dsimp [range]
+  simp
+  exists ti.index
+  refine ⟨?_, ?_⟩
+  · dsimp [length_def]
+    apply Nat.le_iff_lt_add_one.mp
+    exact ti.index_le_length
+  · apply TypeInfo.ext
+    simp [index_eq_val]
+
+
 theorem range_ne_nil {tt: TypeTable Ty tys} : tt.range ≠ [] := by
   dsimp [range]
   simp

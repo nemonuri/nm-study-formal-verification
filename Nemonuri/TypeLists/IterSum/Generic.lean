@@ -28,26 +28,181 @@ abbrev BiGeneric (m₂: ⦃Ty: Type u⦄ → ⦃tys: List (Type u)⦄ → (TypeI
   Generic (fun Ty tys ti => (ti2: TypeInfo Ty tys) → m₂ ti ti2)
 -/
 
-set_option genSizeOfSpec false in
-inductive GenericDef {Ty: Type u} {tys: List (Type u)} (tt: TypeTable Ty tys) where
-  | nil : Sort u2 → GenericDef tt
-  | cons : (tt.TypeInfo → GenericDef tt) → GenericDef tt
+namespace GenericType
 
+
+set_option genSizeOfSpec false in
+inductive Builder {Ty: Type u} {tys: List (Type u)} (tt: TypeTable Ty tys) where
+  | empty : Builder tt
+  | sort : Sort u2 → Builder tt
+  | fn : (tt.TypeInfo → Builder tt) → Builder tt
+
+
+namespace Builder
+
+abbrev HFun ⦃Ty1: Type u⦄ ⦃tys1: List (Type u)⦄ (tt1: TypeTable Ty1 tys1) ⦃Ty2: Type u⦄ ⦃tys2: List (Type u)⦄ (tt2: TypeTable Ty2 tys2) : Type _ :=
+  tt1.TypeInfo → Builder tt2
+
+
+variable {Ty: Type u} {tys: List (Type u)} {tt: TypeTable Ty tys}
+
+
+variable (tt) in
+def PredM (m: tt.TypeInfo → Sort*) (Pred: (ti: tt.TypeInfo) → m ti → Prop) : Builder tt :=
+  let apply (ti: tt.TypeInfo) : Builder tt := .sort ((x: m ti) → Pred ti x)
+  .fn apply
+
+
+variable (tt) in
+def RelM (m: tt.TypeInfo → Sort*) (Rel: (ti1 ti2: tt.TypeInfo) → m ti1 → m ti2 → Prop) : Builder tt :=
+  let apply (ti1: tt.TypeInfo) : Builder tt := PredM tt m (fun ti2 x2 => (x1: m ti1) → Rel ti1 ti2 x1 x2)
+  .fn apply
+
+
+def size : Builder tt → Nat
+  | .empty => 1
+  | .sort _ => 1
+  | .fn app => tt.range.map (fun ti => app ti |> size) |>.foldr Nat.add 1
+
+
+
+def sizeOfImage (app: tt.TypeInfo → Builder tt) (dom: List tt.TypeInfo) : Nat := dom.map (fun ti => app ti |> size) |>.foldr Nat.add 0
+
+@[defeq]
+theorem sizeOfImage_def (app: tt.TypeInfo → Builder tt) (dom: List tt.TypeInfo)
+  : sizeOfImage app dom = (dom.map (fun ti => app ti |> size) |>.foldr Nat.add 0) :=
+  rfl
+
+
+def sizeOfFun (app: tt.TypeInfo → Builder tt) : Nat := sizeOfImage app tt.range
+
+@[defeq]
+theorem sizeOfFun_def (app: tt.TypeInfo → Builder tt) : sizeOfFun app = sizeOfImage app tt.range := rfl
+
+
+theorem sizeOfImage_add_one (app: tt.TypeInfo → Builder tt) (dom: List tt.TypeInfo)
+  : (sizeOfImage app dom) + 1 = (dom.map (fun ti => app ti |> size) |>.foldr Nat.add 1) := by
+  rcases dom with _ | ⟨ti, dom⟩
+  · dsimp [sizeOfImage]
+  · dsimp [sizeOfImage]
+    conv => lhs; rw [Nat.add_assoc]
+    rw [Nat.add_left_cancel_iff]
+    have lm1 := sizeOfImage_add_one app dom
+    dsimp [sizeOfImage] at lm1
+    exact lm1
+
+
+theorem one_le_sizeOfImage_of_dom_ne_nil (app: tt.TypeInfo → Builder tt) (dom: List tt.TypeInfo) (req: dom ≠ [])
+  : 1 ≤ (sizeOfImage app dom) := by
+  rcases dom with _ | ⟨ti, dom⟩ <;> simp at req
+  clear req
+  dsimp [sizeOfImage]
+  apply Nat.le_add_right_of_le
+  generalize lm1: app ti = bd
+  rcases bd with _ | _ | ⟨app2⟩
+  <;> dsimp [size]
+  <;> try exact Nat.le_refl _
+  have lm2 := sizeOfImage_add_one app2 tt.range
+  rw [← lm2]
+  exact Nat.le_add_left _ _
+
+
+theorem size_le_sizeOfImage_of_dom_mem (app: tt.TypeInfo → Builder tt) (dom: List tt.TypeInfo) (ti: tt.TypeInfo) (req: ti ∈ dom)
+  : size (app ti) ≤ sizeOfImage app dom := by
+  rcases dom with _ | ⟨ti2, dom⟩
+  · simp only [List.not_mem_nil] at req
+  · simp at req
+    rcases req with lm1 | lm1
+    · subst lm1
+      dsimp [sizeOfImage]
+      exact Nat.le_add_right _ _
+    · dsimp [sizeOfImage]
+      apply Nat.le_add_left_of_le
+      dsimp [← sizeOfImage_def]
+      exact size_le_sizeOfImage_of_dom_mem app dom ti lm1
+
+
+
+theorem size_fn (app: tt.TypeInfo → Builder tt) : size (.fn app) = (sizeOfFun app + 1) := by
+  dsimp [size, sizeOfFun]
+  symm
+  exact sizeOfImage_add_one app tt.range
+
+
+theorem size_apply_lt_size_fn (app: tt.TypeInfo → Builder tt) (ti: tt.TypeInfo)
+  : size (app ti) < size (.fn app) := by
+  rw [size_fn]
+  dsimp [sizeOfFun]
+  have lm1 := tt.range_complete ti
+  apply Nat.le_iff_lt_add_one.mp
+  exact size_le_sizeOfImage_of_dom_mem app tt.range ti lm1
+
+
+mutual
+
+def consEmptyToFun (Ty: Type u) [Nonempty Ty] {Ty2: Type u} {tys: List (Type u)} {tt: TypeTable Ty2 tys}
+  (f: tt.TypeInfo → Builder tt) (ti: TypeInfo Ty (Ty2::tys)) : Builder (tt.consNonempty Ty) :=
+  match ti.split with
+  | .ofNonempty .. => .empty
+  | .cons _ _ _ sp => consEmpty Ty (f sp.typeInfo)
+  termination_by ((sizeOfFun f), 1)
+  decreasing_by
+    simp [Prod.lex_def]
+    apply Nat.lt_or_eq_of_le
+    dsimp [sizeOfFun]
+    have lm1 := one_le_sizeOfImage_of_dom_ne_nil f tt.range (tt.range_ne_nil)
+    generalize lm2: (f sp.typeInfo) = bd
+    rcases bd with _ | _ | ⟨app2⟩
+    · dsimp [size]
+      exact lm1
+    · dsimp [size]
+      exact lm1
+    · dsimp [← sizeOfFun_def]
+      apply Nat.le_of_lt_add_one
+      rw [← size_fn, ← lm2]
+      exact size_apply_lt_size_fn f _
+
+def consEmpty (Ty: Type u) [Nonempty Ty] {Ty2: Type u} {tys: List (Type u)} {tt: TypeTable Ty2 tys} : Builder tt → Builder (tt.consNonempty Ty)
+  | .empty => .empty
+  | .sort s => .sort s
+  | .fn app => .fn (fun ti => consEmptyToFun Ty app ti)
+  termination_by bd => (size bd, 0)
+  decreasing_by
+    simp [Prod.lex_def]
+    rw [size_fn]
+    exact Nat.lt_add_one _
+
+end
+
+
+
+
+/-
+def consEmpty (Ty: Type u) [Nonempty Ty] {Ty2: Type u} {tys: List (Type u)} {tt: TypeTable Ty (Ty2::tys)} : Builder tt → Builder (tt.consNonempty Ty)
+  | .empty => .empty
+  | .sort s => .sort s
+  | .fn app =>
+-/
+
+
+/-
+def canBuild : Builder tt → Bool
+  | .empty => .false
+  | .sort _ => .true
+  | .fn app => tt.range.map (fun ti => app ti |> canBuild) |>.all (fun b => b == .true)
+-/
+
+
+end Builder
+
+end GenericType
+
+/-
 abbrev GenericTypeFun {Ty: Type u} {tys: List (Type u)} (tt: TypeTable Ty tys) : Type _ := tt.TypeInfo → GenericDef tt
 
 namespace GenericDef
 
-variable {Ty: Type u} {tys: List (Type u)} {tt: TypeTable Ty tys}
 
-variable (tt) in
-def PredM (m: tt.TypeInfo → Sort*) (Pred: (ti: tt.TypeInfo) → m ti → Prop) : GenericDef tt :=
-  let apply (ti: tt.TypeInfo) : GenericDef tt := .nil ((x: m ti) → Pred ti x)
-  .cons apply
-
-variable (tt) in
-def RelM (m: tt.TypeInfo → Sort*) (Rel: (ti1 ti2: tt.TypeInfo) → m ti1 → m ti2 → Prop) : GenericDef tt :=
-  let apply (ti1: tt.TypeInfo) : GenericDef tt := PredM tt m (fun ti2 x2 => (x1: m ti1) → Rel ti1 ti2 x1 x2)
-  .cons apply
 
 
 def maxArity (gd: GenericDef tt) : Nat :=
@@ -73,11 +228,6 @@ def isNil : GenericDef tt → Bool
   | .cons _ => .false
 
 
-def size (gd: GenericDef tt) : Nat :=
-  match gd with
-  | .nil _ => 1
-  | .cons apply => tt.range.map (fun ti => apply ti |> size) |>.foldr (Nat.add) 1 --.foldl (Nat.add) 1
-
 @[defeq]
 theorem size_nil (S) : size (.nil S: GenericDef tt) = 1 := rfl
 
@@ -96,6 +246,66 @@ theorem size_pos {tt: TypeTable Ty tys} (gd: GenericDef tt) : 0 < gd.size := by
       apply Nat.lt_add_right
       exact size_pos _
 
+
+def consType (Ty: Type u) [Nonempty Ty] {Ty2: Type u} {tys: List (Type u)} {tt: TypeTable Ty2 tys}
+  (head: GenericDef (TypeTable.ofNonempty Ty)) (tail: tt.GenericDef)
+  : GenericDef (tt.consNonempty Ty) :=
+/-
+  .cons (fun (ti: (tt.consNonempty Ty).TypeInfo) =>
+    match h1: ti.split with
+    | .ofNonempty _ _ _ => head
+    | .cons _ _ _ sp =>
+    match tail with
+    | .nil s => .nil s
+    | .cons app => .cons
+  )
+-/
+
+namespace GenericTypeFun
+
+--example : (GenericTypeFun tt) = (tt.TypeInfo → GenericDef tt) := rfl
+
+def ofFun (f: tt.TypeInfo → GenericDef tt) : GenericTypeFun tt := f
+
+/-
+def extendCodomain (Ty0: Type u) [Nonempty Ty0] (f: GenericTypeFun tt) (ti: tt.TypeInfo) : GenericDef (tt.consNonempty Ty0) :=
+  match f ti with
+  | .nil s => .nil s
+  | .cons apply => .cons
+-/
+
+variable (tt) in
+def constSort (α: Sort u) : GenericTypeFun tt := fun _ => .nil α
+
+def consHead (Ty: Type u) {Ty2: Type u} {tys: List (Type u)} {tt: TypeTable Ty2 tys}
+  (f_hh: (ti: TypeInfo Ty []) → GenericDef (@TypeTable.ofNonempty Ty ti.single_nonempty))
+  (f_ht: TypeInfo Ty [] → tt.GenericDef)
+  (ti: TypeInfo Ty []) : GenericDef (@tt.consNonempty Ty _ ti.single_nonempty) :=
+
+
+/-
+def cons (Ty: Type u) [Nonempty Ty] {Ty2: Type u} {tys: List (Type u)} {tt: TypeTable Ty2 tys}
+  (f_hh: GenericTypeFun (TypeTable.ofNonempty Ty))
+  (f_ht: TypeInfo Ty [] → tt.GenericDef)
+  (f_th: tt.TypeInfo → (TypeTable.ofNonempty Ty).GenericDef)
+  (f_tt: GenericTypeFun tt)
+  : GenericTypeFun (tt.consNonempty Ty) :=
+  let tt2 : TypeTable Ty (Ty2 :: tys) := tt.consNonempty Ty
+  fun (ti2: tt2.TypeInfo) =>
+    let v : GenericDef tt2 := ti2.recOfNonemptyConsOn (fun d )
+    tt2.consPi (fun _ => GenericDef tt2)
+-/
+
+/-
+  fun (ti2: tt2.TypeInfo) =>
+    tt2.recOfSingleConsOn (fun d => )
+-/
+  --fun (ti: (consNonempty Ty tt).TypeInfo) =>
+
+
+
+
+end GenericTypeFun
 
 
 def uniformArity? {tt: TypeTable Ty tys} (gd: GenericDef tt) : Option Nat :=
@@ -147,15 +357,41 @@ def uniformArity? {tt: TypeTable Ty tys} (gd: GenericDef tt) : Option Nat :=
     simp at lm1 lm2
     rewrite [lm2] at lm1
     specialize lm1 gd0 lm4
-    cases tt using TypeTable.recOfSingleConsOn
-    · dsimp [TypeTable.ofNonempty, TypeTable.range, TypeTable.length] at h1
-      simp at h1
-      dsimp [List.map] at h1
+    clear inv lm1 lm2 ua
+    induction tt using TypeTable.recOfSingleConsOn with
+    | single =>
+      dsimp [TypeTable.ofNonempty, TypeTable.range, TypeTable.length, List.map] at h1
       simp at h1
       rcases h1 with ⟨lm5, lm6⟩
       subst lm6
       exact List.not_mem_nil lm4 |>.elim
-    ·
+    | cons Ty2 _ Ty3 tys2 tt lm1 =>
+/-
+    cases tt using TypeTable.recOfSingleConsOn
+    · dsimp [TypeTable.ofNonempty, TypeTable.range, TypeTable.length, List.map] at h1
+      simp at h1
+      rcases h1 with ⟨lm5, lm6⟩
+      subst lm6
+      exact List.not_mem_nil lm4 |>.elim
+    · rename_i Ty3 tys tt _ lm_t
+      clear lm_t
+      have lm3 := tt.consNonempty_range_eq Ty
+      rewrite [lm3] at h1
+      simp [List.map] at h1
+      rcases h1 with ⟨lm5, lm6⟩
+      rw [lm3]
+      simp [List.map]
+      rw [lm5]
+      rcases gds with _ | ⟨_,_⟩
+      · simp at lm4
+      · simp at lm4
+-/
+/-
+      rewrite [tt.consNonempty_range_eq Ty] at ⊢ h1
+      simp [List.map] at ⊢ h1
+      rcases h1 with ⟨lm3, lm5⟩
+      rw [List.map_map] at lm5
+-/
 /-
 
     rcases gd0 with ⟨gd0, lm3⟩
@@ -238,7 +474,7 @@ namespace GenericTypeFun
 
 
 end GenericTypeFun
-
+-/
 
 structure GenericType where
   apply (Ty: Type u) (tys: List (Type u)) : TypeTable Ty tys → TypeInfo Ty tys → Sort u2
