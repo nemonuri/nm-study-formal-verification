@@ -174,28 +174,217 @@ def consEmpty (Ty: Type u) [Nonempty Ty] {Ty2: Type u} {tys: List (Type u)} {tt:
 
 end
 
+open TypeInfo in
+theorem consEmptyToFun_cons_eq_consEmpty (Ty: Type u) [Nonempty Ty] {Ty2: Type u} {tys: List (Type u)} (tt: TypeTable Ty2 tys) (f: tt.TypeInfo → Builder tt) (ti: tt.TypeInfo)
+  : consEmptyToFun Ty f (ti.cons Ty) = consEmpty Ty (f ti) := by
+  cases ti using recOfNonemptyConsOn with
+  | ofNonempty =>
+    unfold consEmptyToFun
+    simp [split_cons, split_ofNonempty]
+    congr
+  | cons _ Ty3 tys ti lm_t =>
+    clear lm_t
+    unfold consEmptyToFun
+    simp [split_cons]
+    dsimp [Splitter.typeInfo]
+    congr
+    exact typeInfo_split_leftInverse ti
 
 
 
-/-
-def consEmpty (Ty: Type u) [Nonempty Ty] {Ty2: Type u} {tys: List (Type u)} {tt: TypeTable Ty (Ty2::tys)} : Builder tt → Builder (tt.consNonempty Ty)
-  | .empty => .empty
-  | .sort s => .sort s
-  | .fn app =>
--/
-
-
-/-
-def canBuild : Builder tt → Bool
-  | .empty => .false
-  | .sort _ => .true
-  | .fn app => tt.range.map (fun ti => app ti |> canBuild) |>.all (fun b => b == .true)
--/
 
 
 end Builder
 
 end GenericType
+
+variable {Ty: Type u} {tys: List (Type u)} {tt: TypeTable Ty tys} in
+def GenericType (bd: GenericType.Builder.{u, u2} tt) (args: List (tt.TypeInfo)) : Sort u2 :=
+  match bd, args with
+  | .empty, [] | .empty, _::_ => PEmpty
+  | .sort S, [] => S
+  | .sort _, _::_ => PEmpty
+  | .fn app, ti::tis => GenericType (app ti) tis
+  | .fn _, [] => PEmpty
+
+
+structure VectorSchema (arity: Nat) where ofType :: ToType (Ty: Type u) (tys: List (Type u)) (args: Vector (TypeInfo Ty tys) arity) : Sort u2
+
+
+namespace VectorSchema
+
+variable {arity: Nat}
+
+abbrev TypeOfArgs (vs: VectorSchema.{u, u2} arity) ⦃Ty: Type u⦄ ⦃tys: List (Type u)⦄ (args: Vector (TypeInfo Ty tys) arity) : Sort u2 :=
+  vs.ToType Ty tys args
+
+variable {Ty: Type u} {tys: List (Type u)} {tt: TypeTable Ty tys}
+
+open GenericType in
+def IsCastable (vs: VectorSchema.{u, u2} arity) (bd: Builder.{u, u2} tt) : Prop := ∀(args: Vector tt.TypeInfo arity), (GenericType bd args.toList) = vs.TypeOfArgs args
+
+
+end VectorSchema
+
+
+namespace GenericType
+
+variable {Ty: Type u} {tys: List (Type u)} {tt: TypeTable Ty tys} {bd: GenericType.Builder tt} {args: List (tt.TypeInfo)}
+
+def castTo (gt: GenericType.{u, u2} bd args) (S: Sort u2) (req: GenericType bd args = S) : S := cast req gt
+
+theorem genericType_consEmpty_eq (Ty: Type u) [Nonempty Ty] {tys: List (Type u)} {tt: TypeTable Ty tys} {bd: GenericType.Builder tt} (args: List (tt.TypeInfo)) : GenericType (bd.consEmpty Ty) (args.map (fun ti => ti.cons Ty)) = GenericType bd args := by
+  rcases args with _ | ⟨arg, args⟩
+  · dsimp
+    rcases bd with _ | _ | _
+    · unfold Builder.consEmpty
+      rfl
+    · unfold Builder.consEmpty
+      rfl
+    · unfold Builder.consEmpty
+      dsimp only [GenericType]
+  · dsimp
+    rcases bd with _ | _ | ⟨app⟩
+    · unfold Builder.consEmpty
+      dsimp only [GenericType]
+    · unfold Builder.consEmpty
+      dsimp only [GenericType]
+    · unfold Builder.consEmpty
+      dsimp [GenericType]
+      simp [Builder.consEmptyToFun_cons_eq_consEmpty]
+      exact genericType_consEmpty_eq Ty args
+
+
+
+
+namespace Builder
+
+
+def IsNonemptyArity (bd: Builder tt) (arity: Nat) : Prop := ∀⦃args: List tt.TypeInfo⦄, (args.length = arity) → Nonempty (GenericType bd args)
+
+@[defeq]
+theorem isNonemptyArity_def {bd: Builder tt} {arity: Nat} : bd.IsNonemptyArity arity = ((args: List tt.TypeInfo) → (args.length = arity) → Nonempty (GenericType bd args)) := rfl
+
+namespace IsNonemptyArity
+
+variable {bd: Builder tt} {arity: Nat}
+
+theorem vector_nonempty (h: IsNonemptyArity bd arity) (args: Vector tt.TypeInfo arity) : Nonempty (GenericType bd args.toList) := h args.length_toList
+
+variable (bd arity) in
+theorem of_vector_nonempty (req: (args: Vector tt.TypeInfo arity) → Nonempty (GenericType bd args.toList)) : IsNonemptyArity bd arity :=
+  fun x h => req ⟨x.toArray, h⟩
+
+
+end IsNonemptyArity
+
+/-
+def IsCastableArity (bd: Builder.{u, u2} tt) (arity: Nat) (ToType: (args: Vector tt.TypeInfo arity) → Sort u2) : Prop :=
+  ∀(args: Vector tt.TypeInfo arity), (GenericType bd args.toList) = ToType args
+-/
+
+end Builder
+
+end GenericType
+
+namespace GenericDef
+
+variable {Ty: Type u} {tys: List (Type u)} {tt: TypeTable Ty tys}
+
+structure BuilderStruct (bd: GenericType.Builder tt) where
+  construct? (args: List (tt.TypeInfo)) : (GenericType bd args) ⊕' Unit
+
+structure IsBuilder {bd: GenericType.Builder tt} (s: BuilderStruct bd) : Prop where
+  nonempty_left (args: List (tt.TypeInfo)) : (Nonempty (GenericType bd args)) → ∃g, (s.construct? args = .inl g)
+
+structure Builder (bd: GenericType.Builder tt) extends toStruct: BuilderStruct bd where
+  valid: IsBuilder toStruct
+
+namespace BuilderStruct
+
+variable {bd: GenericType.Builder tt}
+
+def constructOfNonempty (bs: BuilderStruct bd) (req: IsBuilder bs) (args: List (tt.TypeInfo)) [Nonempty (GenericType bd args)] : GenericType bd args :=
+  match h1: bs.construct? args with
+  | .inl g => g
+  | .inr _ => False.elim (by
+    rcases (req.nonempty_left args inferInstance) with ⟨g, lm1⟩
+    rewrite [lm1] at h1
+    simp only [reduceCtorEq] at h1)
+
+
+end BuilderStruct
+
+
+
+end GenericDef
+
+open GenericDef in
+variable {Ty: Type u} {tys: List (Type u)} {tt: TypeTable Ty tys} {bd: GenericType.Builder.{u, u2} tt} in
+structure IsGenericDef (s: BuilderStruct bd) (arity: Nat) (vs: VectorSchema arity) : Prop extends toIsBuilder: IsBuilder s where
+  isNonemptyArity : bd.IsNonemptyArity arity
+  isCastable : vs.IsCastable bd
+
+open GenericDef in
+variable {Ty: Type u} {tys: List (Type u)} {tt: TypeTable Ty tys} in
+structure GenericDef (bd: GenericType.Builder.{u, u2} tt) (arity: Nat) (vs: VectorSchema arity) extends toStruct: BuilderStruct bd where
+  valid: IsGenericDef toStruct arity vs
+
+namespace GenericDef
+
+variable {Ty: Type u} {tys: List (Type u)} {tt: TypeTable Ty tys}
+         {bd: GenericType.Builder.{u, u2} tt} {arity: Nat} {vs: VectorSchema arity}
+
+def construct (gd: GenericDef bd arity vs) (args: Vector tt.TypeInfo arity) : vs.TypeOfArgs args :=
+  have : Nonempty (GenericType bd args.toList) := gd.valid.isNonemptyArity.vector_nonempty args
+  let gt : GenericType bd args.toList := gd.constructOfNonempty gd.valid.toIsBuilder args.toList
+  gt.castTo (vs.TypeOfArgs args) (gd.valid.isCastable args)
+
+end GenericDef
+
+namespace VectorSchema
+
+
+def hom (vs1: VectorSchema 1) : VectorSchema 2 where
+  ToType Ty tys arg2 := (vs1.TypeOfArgs ⟨⟨[arg2.get 0]⟩, by simp⟩) → (vs1.TypeOfArgs ⟨⟨[arg2.get 1]⟩, by simp⟩)
+
+
+structure HomLike (vs1: VectorSchema 1) (vs2: VectorSchema 2) where
+  toHom (Ty: Type u) (tys: List (Type u)) (arg2 : Vector (TypeInfo Ty tys) 2) : (vs2.TypeOfArgs arg2) → (vs1.hom.TypeOfArgs arg2)
+  toHom_injective (Ty: Type u) (tys: List (Type u)) (arg2 : Vector (TypeInfo Ty tys) 2) : Function.Injective (toHom Ty tys arg2)
+
+
+
+--abbrev Mono := VectorSchema 1
+
+--def hom
+
+
+
+end VectorSchema
+
+
+/-
+variable {Ty: Type u} {tys: List (Type u)} in
+structure GenericHomDef (tt: TypeTable Ty tys)
+-/
+
+
+
+/-
+variable {Ty: Type u} {tys: List (Type u)} {tt: TypeTable Ty tys} in
+structure GenericDefStruct (bd: GenericType.Builder tt) where
+  construct? (args: List (tt.TypeInfo)) : (GenericType bd args) ⊕' Unit --Option (PLift (GenericType bd args))
+
+
+variable {Ty: Type u} {tys: List (Type u)} {tt: TypeTable Ty tys} {bd: GenericType.Builder tt} in
+structure IsGenericDef (s: GenericDefStruct bd) : Prop where
+  nonempty_isLeft (args: List (tt.TypeInfo)) : (Nonempty (GenericType bd args)) → ∃g, (s.construct? args = .inl g)
+-/
+
+  --| .fn app, [] => (ti: tt.TypeInfo) → (tis0: List (tt.TypeInfo)) → GenericType (app ti) tis0
+
+
 
 /-
 abbrev GenericTypeFun {Ty: Type u} {tys: List (Type u)} (tt: TypeTable Ty tys) : Type _ := tt.TypeInfo → GenericDef tt

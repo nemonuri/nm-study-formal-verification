@@ -420,11 +420,51 @@ def split {Ty tys} (ti: TypeInfo Ty tys) : Splitter Ty tys :=
     (fun Ty0 h1 tys0 => Splitter.ofNonempty Ty0 h1 tys0)
     (fun Ty0 Ty0_2 tys0 _ sp => Splitter.cons Ty0 Ty0_2 tys0 sp)
 
+theorem split_ofNonempty [Nonempty Ty] : split (.ofNonempty Ty tys) = Splitter.ofNonempty Ty inferInstance tys := by
+  dsimp [split, recOfNonemptyConsOn]
+  unfold recOfNonemptyCons
+  dsimp [ofNonempty]
+
+theorem split_cons {Ty tys} {Ty2: Type u} (ti: TypeInfo Ty2 tys) : split (.cons Ty ti) = Splitter.cons Ty Ty2 tys ti.split := by
+  cases ti using recOfNonemptyConsOn
+  · simp [split_ofNonempty]
+    dsimp [split, recOfNonemptyConsOn]
+    unfold recOfNonemptyCons
+    dsimp [cons, tail]
+    simp
+    unfold recOfNonemptyCons
+    dsimp [ofNonempty]
+  · rename_i Ty3 tys ti lm_t
+    clear lm_t
+    have lm1 := @split_cons Ty2 tys Ty3 ti
+    generalize lm2: (cons Ty2 ti) = ti2
+    conv => rhs; rw [← lm2]
+    dsimp [split, recOfNonemptyConsOn]
+    unfold recOfNonemptyCons
+    dsimp [cons]
+    simp
+    dsimp [split, recOfNonemptyConsOn, cons] at lm1
+    rewrite [Eq.comm] at lm2
+    subst lm2
+    dsimp [cons, tail]
+    exact lm1
+
+theorem typeInfo_split_leftInverse {Ty tys} : Function.LeftInverse (@Splitter.typeInfo Ty tys) (split) := by
+  intro ti
+  cases ti using recOfNonemptyConsOn
+  · apply TypeInfo.ext
+    simp [split_ofNonempty]
+    dsimp [Splitter.typeInfo]
+  · simp [split_cons]
+    dsimp [Splitter.typeInfo]
+    congr
+    rename_i ti _
+    exact typeInfo_split_leftInverse ti
+
 
 theorem pos_index_of_split_eq_cons {Ty Ty2 tys} (ti: TypeInfo Ty (Ty2::tys)) (sp: Splitter Ty2 tys) (req: ti.split = .cons Ty Ty2 tys sp) : 0 < ti.index := by
   cases ti using recOfNonemptyConsOn
-  · dsimp [split, recOfNonemptyConsOn, recOfNonemptyCons, ofNonempty] at req
-    simp only [reduceCtorEq] at req
+  · simp [split_ofNonempty] at req
   · rename_i ti lm_t
     clear lm_t
     dsimp [cons]
@@ -433,8 +473,7 @@ theorem pos_index_of_split_eq_cons {Ty Ty2 tys} (ti: TypeInfo Ty (Ty2::tys)) (sp
 theorem tail_eq_typeInfo_of_split_eq_cons {Ty Ty2 tys} (ti: TypeInfo Ty (Ty2::tys)) (sp: Splitter Ty2 tys) (req: ti.split = .cons Ty Ty2 tys sp)
   : ti.tail (ti.pos_index_of_split_eq_cons sp req) = sp.typeInfo := by
   cases ti using recOfNonemptyConsOn
-  · dsimp [split, recOfNonemptyConsOn, recOfNonemptyCons, ofNonempty] at req
-    simp only [reduceCtorEq] at req
+  · simp only [split_ofNonempty, reduceCtorEq] at req
   · rename_i ti lm_t
     clear lm_t
     apply TypeInfo.ext
