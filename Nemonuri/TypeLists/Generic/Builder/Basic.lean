@@ -81,7 +81,7 @@ open TypeIndex in
 @[simp]
 theorem consEmptyToFun_succ (Ty: Type u) {Ty2: Type u} {tys: List (Type u)} (f: TypeIndex Ty2 tys → Builder Ty2 tys) (ti: TypeIndex Ty2 tys)
   : consEmptyToFun Ty f (ti.succ Ty) = consEmpty Ty (f ti) := by
-  cases ti using recZeroSuccOn with
+  cases ti using TypeIndex.recZeroSuccOn with
   | zero =>
     unfold consEmptyToFun
     simp
