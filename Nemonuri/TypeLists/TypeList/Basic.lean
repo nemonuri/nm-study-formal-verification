@@ -15,6 +15,9 @@ namespace TypeList
 
 variable {Ty: Type u} {tys: List (Type u)}
 
+variable (Ty tys) in
+theorem of : TypeList Ty tys := .mk
+
 def length (_: TypeList Ty tys) : Nat := tys.length + 1
 
 theorem length_pos (tl: TypeList Ty tys) : 0 < tl.length := by dsimp [length]; exact Nat.zero_lt_succ _
