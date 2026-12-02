@@ -42,6 +42,8 @@ def getTypeIndex (tl: TypeList Ty tys) (idx: Nat) (req: idx < tl.length) : TypeI
 
 def headTypeIndex (tl: TypeList Ty tys) : TypeIndex Ty tys := tl.getTypeIndex 0 (tl.length_pos)
 
+--theorem getTypeIndex_injective (tl: TypeList Ty tys) : Fun
+
 
 
 def range (tt: TypeList Ty tys) : List (TypeIndex Ty tys) := --List.range tt.length |>.attach |>.map getByListRangeMem
@@ -85,7 +87,7 @@ theorem range_single (tt: TypeList Ty []) : tt.range = [tt.headTypeIndex] := by
 
 
 
-theorem consNonempty_range_eq (Ty: Type u) {Ty2: Type u} {tys: List (Type u)} (tt: TypeList Ty2 tys)
+theorem cons_range_eq (Ty: Type u) {Ty2: Type u} {tys: List (Type u)} (tt: TypeList Ty2 tys)
   : (tt.cons Ty).range = (TypeIndex.zero Ty (Ty2::tys))::(tt.range.map (fun ti => ti.succ Ty)) := by
   dsimp [range]
   dsimp [tail_length, length]
@@ -108,6 +110,11 @@ theorem consNonempty_range_eq (Ty: Type u) {Ty2: Type u} {tys: List (Type u)} (t
         rw [Nat.add_assoc]
         conv => rhs; rw [Nat.add_comm]
         rw [← Nat.add_assoc]
+
+
+def range_length (tl: TypeList Ty tys) : tl.range.length = tl.length := by
+  dsimp [range]
+  simp only [List.length_pmap, List.length_range]
 
 
 end Nemonuri.TypeLists.TypeList

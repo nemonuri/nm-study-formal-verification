@@ -47,6 +47,23 @@ def tail {arity: Nat} (gn: Generic Ty1 (Ty2::tys) arity) : Generic Ty2 tys arity
 end
 
 
+/-
+mutual
+
+variable {Ty1 Ty2: Type u} {tys: List (Type u)}
+
+def head {arity: Nat} (gn: Generic Ty1 (Ty2::tys) arity) (arg: TypeIndex Ty1 (Ty2::tys)) : Generic Ty2 tys arity :=
+
+
+
+
+end
+-/
+
+/-
+structure Head (Ty1 Ty2: Type u) (tys: List (Type u)) (arity: Nat) where
+  get (idx: Fin arity) : Generic.{u, u2} Ty2 tys arity
+-/
 
 
 end Nemonuri.TypeLists.Generic

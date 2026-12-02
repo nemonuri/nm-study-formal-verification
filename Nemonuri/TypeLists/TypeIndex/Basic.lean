@@ -119,7 +119,14 @@ protected theorem ext {Ty tys} {ti1 ti2: TypeIndex Ty tys} (req: ti1.index = ti2
   · rfl
   · rw [TypeIndex.ext req]
 
+theorem succ_injective {Ty0: Type u} : Function.Injective (succ Ty0: TypeIndex Ty tys → _) := by
+  intro ti1 ti2 lm1
+  apply TypeIndex.ext
+  replace lm1 := congrArg TypeIndex.index lm1
+  simp [succ] at lm1
+  exact lm1
 
+instance : DecidableEq (TypeIndex Ty tys) := fun ti1 ti2 => decidable_of_iff' (ti1.index = ti2.index) (TypeIndex.ext_iff)
 
 end TypeIndex
 
