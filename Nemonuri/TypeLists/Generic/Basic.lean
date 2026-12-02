@@ -56,9 +56,9 @@ def specialize (f: List.Vector (TypeIndex Ty tys) arity → Sort u2) (arg: TypeI
 def pred (gn: Generic Ty tys arity) (ti: TypeIndex Ty tys) : Generic Ty tys (arity - 1) :=
   ⟨specialize gn.ToType ti⟩
 
-def one (f: TypeIndex Ty tys → Sort u2) : Generic Ty tys 1 := ⟨fun args => f (args.get 0)⟩
+def one (f: TypeIndex Ty tys → Sort u2) : Generic Ty tys 1 := ⟨fun args => f args.head⟩
 
-def two (f: TypeIndex Ty tys → TypeIndex Ty tys → Sort u2) : Generic Ty tys 2 := ⟨fun args => f (args.get 0) (args.get 1)⟩
+def two (f: TypeIndex Ty tys → TypeIndex Ty tys → Sort u2) : Generic Ty tys 2 := ⟨fun args => f args.head args.tail.head⟩
 
 theorem specialize_generalize (f: List.Vector (TypeIndex Ty tys) (arity+1) → Sort u2) : generalize (specialize f) = f := by
   simp [funext_iff]
@@ -71,6 +71,12 @@ theorem specialize_generalize (f: List.Vector (TypeIndex Ty tys) (arity+1) → S
     intro lm1
     dsimp [generalize, specialize]
     congr
+
+theorem specialize_generalize_apply (f: List.Vector (TypeIndex Ty tys) (arity+1) → Sort u2) (args: List.Vector (TypeIndex Ty tys) (arity+1))
+  : generalize (specialize f) args = f args := by
+  revert args
+  simp only [← funext_iff]
+  exact specialize_generalize f
 
 
 theorem pred_succ (gn: Generic Ty tys (arity+1)) : (succ gn.pred) = gn := by
