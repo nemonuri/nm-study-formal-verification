@@ -2,6 +2,7 @@ module
 
 
 public import Nemonuri.TypeLists.TypeIndex.Basic
+public import Mathlib.Data.Vector.Basic
 
 
 @[expose] public section
@@ -15,7 +16,7 @@ universe u u2
 namespace Generic
 
 structure Schema (arity: Nat) where
-  ofTypeFun :: ToTypeFun (Ty: Type u) (tys: List (Type u)) (args: Vector (TypeIndex Ty tys) arity) : Sort u2
+  ofTypeFun :: ToTypeFun (Ty: Type u) (tys: List (Type u)) (args: List.Vector (TypeIndex Ty tys) arity) : Sort u2
 
 namespace Schema
 
@@ -23,7 +24,7 @@ namespace Schema
 
 variable {arity: Nat}
 
-abbrev ToType (vs: Generic.Schema.{u, u2} arity) ⦃Ty: Type u⦄ ⦃tys: List (Type u)⦄ (args: Vector (TypeIndex Ty tys) arity) : Sort u2 :=
+abbrev ToType (vs: Generic.Schema.{u, u2} arity) ⦃Ty: Type u⦄ ⦃tys: List (Type u)⦄ (args: List.Vector (TypeIndex Ty tys) arity) : Sort u2 :=
   vs.ToTypeFun Ty tys args
 
 abbrev Mono : Type _ := Generic.Schema.{u, u2} 1
@@ -36,7 +37,7 @@ def ofMonoTypeFun (f: (Ty: Type u) → (tys: List (Type u)) → TypeIndex Ty tys
   Generic.Schema.ofTypeFun (fun Ty tys args => f Ty tys (args.get 0))
 
 def ToMonoTypeFun (mono: Mono) (Ty: Type u) (tys: List (Type u)) (it: TypeIndex Ty tys) : Sort u2 :=
-  Generic.Schema.ToTypeFun mono Ty tys (#v[it])
+  Generic.Schema.ToTypeFun mono Ty tys (it::ᵥ(.nil))
 
 abbrev ToType₁ (mono: Mono) ⦃Ty: Type u⦄ ⦃tys: List (Type u)⦄ (it: TypeIndex Ty tys) : Sort u2 := mono.ToMonoTypeFun Ty tys it
 
@@ -61,7 +62,7 @@ def ofBiTypeFun (f: (Ty: Type u) → (tys: List (Type u)) → (it1 it2: TypeInde
   Generic.Schema.ofTypeFun (fun Ty tys args => f Ty tys (args.get 0) (args.get 1))
 
 def ToBiTypeFun (bi: Bi) (Ty: Type u) (tys: List (Type u)) (it1 it2: TypeIndex Ty tys) : Sort u2 :=
-  Generic.Schema.ToTypeFun bi Ty tys (#v[it1, it2])
+  Generic.Schema.ToTypeFun bi Ty tys (it1::ᵥit2::ᵥ(.nil))
 
 abbrev ToType₂ (bi: Bi) ⦃Ty: Type u⦄ ⦃tys: List (Type u)⦄ (it1 it2: TypeIndex Ty tys) : Sort u2 := bi.ToBiTypeFun Ty tys it1 it2
 
@@ -74,9 +75,9 @@ namespace Mono
 def toHom (mono: Mono) : Bi := .ofBiTypeFun (fun _ _ it1 it2 => mono.ToType₁ it1 → mono.ToType₁ it2)
 
 /-
-structure HomLike (vs1: VectorSchema 1) (vs2: VectorSchema 2) where
-  toHom (Ty: Type u) (tys: List (Type u)) (arg2 : Vector (TypeInfo Ty tys) 2) : (vs2.TypeOfArgs arg2) → (vs1.hom.TypeOfArgs arg2)
-  toHom_injective (Ty: Type u) (tys: List (Type u)) (arg2 : Vector (TypeInfo Ty tys) 2) : Function.Injective (toHom Ty tys arg2)
+structure HomLike (vs1: List.VectorSchema 1) (vs2: List.VectorSchema 2) where
+  toHom (Ty: Type u) (tys: List (Type u)) (arg2 : List.Vector (TypeInfo Ty tys) 2) : (vs2.TypeOfArgs arg2) → (vs1.hom.TypeOfArgs arg2)
+  toHom_injective (Ty: Type u) (tys: List (Type u)) (arg2 : List.Vector (TypeInfo Ty tys) 2) : Function.Injective (toHom Ty tys arg2)
 -/
 
 @[defeq]
@@ -113,7 +114,7 @@ theorem coeToHom_injective : Function.Injective (coeToHom: bi.ToType₂ it1 it2 
 end HomLike
 
 
-abbrev ToType₀ (gs: Generic.Schema.{u, u2} 0) (Ty: Type u) (tys: List (Type u)) : Sort u2 := gs.ToTypeFun Ty tys (#v[])
+abbrev ToType₀ (gs: Generic.Schema.{u, u2} 0) (Ty: Type u) (tys: List (Type u)) : Sort u2 := gs.ToTypeFun Ty tys (.nil)
 
 
 
@@ -132,7 +133,7 @@ theorem zero_eq_zeroOfSort_exists (gsZero: Generic.Schema 0) : ∃(α: Sort u2),
   rcases gsZero with ⟨f⟩
   dsimp [zeroOfSort]
   simp
-  let α := f default [] (Vector.mk ⟨[]⟩ (by simp only [List.size_toArray, List.length_nil]))
+  let α := f default [] (List.Vector.mk ⟨[]⟩ (by simp only [List.size_toArray, List.length_nil]))
   exists α
   subst α
   simp [funext_iff]
@@ -147,7 +148,7 @@ end Schema
 
 end Generic
 
---structure VectorSchema (arity: Nat) where ofType :: ToType (Ty: Type u) (tys: List (Type u)) (args: Vector (TypeInfo Ty tys) arity) : Sort u2
+--structure List.VectorSchema (arity: Nat) where ofType :: ToType (Ty: Type u) (tys: List (Type u)) (args: List.Vector (TypeInfo Ty tys) arity) : Sort u2
 
 
 end Nemonuri.TypeLists
