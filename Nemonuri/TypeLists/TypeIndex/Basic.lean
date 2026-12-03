@@ -128,6 +128,16 @@ theorem succ_injective {Ty0: Type u} : Function.Injective (succ Ty0: TypeIndex T
 
 instance : DecidableEq (TypeIndex Ty tys) := fun ti1 ti2 => decidable_of_iff' (ti1.index = ti2.index) (TypeIndex.ext_iff)
 
+theorem pred_toType {Ty0: Type u} (ti: TypeIndex Ty0 (Ty::tys)) (req: ti.index ≠ 0) : (ti.pred req).ToType = ti.ToType := by
+  cases ti using recZeroSuccOn
+  · dsimp [zero] at req
+    exact False.elim (req rfl)
+  · dsimp [succ_pred]
+    dsimp [succ]
+
+
+
+
 end TypeIndex
 
 

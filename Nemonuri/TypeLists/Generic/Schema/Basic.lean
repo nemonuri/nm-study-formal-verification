@@ -1,8 +1,7 @@
 module
 
 
-public import Nemonuri.TypeLists.TypeIndex.Basic
-public import Mathlib.Data.Vector.Basic
+public import Nemonuri.TypeLists.TypeIndex.Vector
 
 
 @[expose] public section
@@ -16,7 +15,7 @@ universe u u2
 namespace Generic
 
 structure Schema (arity: Nat) where
-  ofTypeFun :: ToTypeFun (Ty: Type u) (tys: List (Type u)) (args: List.Vector (TypeIndex Ty tys) arity) : Sort u2
+  ofTypeFun :: ToTypeFun (Ty: Type u) (tys: List (Type u)) (args: TypeIndex.Vector Ty tys arity) : Sort u2
 
 namespace Schema
 
@@ -24,7 +23,7 @@ namespace Schema
 
 variable {arity: Nat}
 
-abbrev ToType (vs: Generic.Schema.{u, u2} arity) ⦃Ty: Type u⦄ ⦃tys: List (Type u)⦄ (args: List.Vector (TypeIndex Ty tys) arity) : Sort u2 :=
+abbrev ToType (vs: Generic.Schema.{u, u2} arity) ⦃Ty: Type u⦄ ⦃tys: List (Type u)⦄ (args: TypeIndex.Vector Ty tys arity) : Sort u2 :=
   vs.ToTypeFun Ty tys args
 
 abbrev Mono : Type _ := Generic.Schema.{u, u2} 1
@@ -34,10 +33,10 @@ theorem mono_def : Mono.{u, u2} = (Generic.Schema.{u, u2} 1) := rfl
 namespace Mono
 
 def ofMonoTypeFun (f: (Ty: Type u) → (tys: List (Type u)) → TypeIndex Ty tys → Sort u2) : Mono :=
-  Generic.Schema.ofTypeFun (fun Ty tys args => f Ty tys (args.get 0))
+  Generic.Schema.ofTypeFun (fun Ty tys args => f Ty tys args.head)
 
 def ToMonoTypeFun (mono: Mono) (Ty: Type u) (tys: List (Type u)) (it: TypeIndex Ty tys) : Sort u2 :=
-  Generic.Schema.ToTypeFun mono Ty tys (it::ᵥ(.nil))
+  Generic.Schema.ToTypeFun mono Ty tys (.one it)
 
 abbrev ToType₁ (mono: Mono) ⦃Ty: Type u⦄ ⦃tys: List (Type u)⦄ (it: TypeIndex Ty tys) : Sort u2 := mono.ToMonoTypeFun Ty tys it
 
@@ -59,10 +58,10 @@ theorem bi_def : Bi.{u, u2} = (Generic.Schema.{u, u2} 2) := rfl
 namespace Bi
 
 def ofBiTypeFun (f: (Ty: Type u) → (tys: List (Type u)) → (it1 it2: TypeIndex Ty tys) → Sort u2) : Bi :=
-  Generic.Schema.ofTypeFun (fun Ty tys args => f Ty tys (args.get 0) (args.get 1))
+  Generic.Schema.ofTypeFun (fun Ty tys args => f Ty tys args.head args.tail.head)
 
 def ToBiTypeFun (bi: Bi) (Ty: Type u) (tys: List (Type u)) (it1 it2: TypeIndex Ty tys) : Sort u2 :=
-  Generic.Schema.ToTypeFun bi Ty tys (it1::ᵥit2::ᵥ(.nil))
+  Generic.Schema.ToTypeFun bi Ty tys (.two it1 it2)
 
 abbrev ToType₂ (bi: Bi) ⦃Ty: Type u⦄ ⦃tys: List (Type u)⦄ (it1 it2: TypeIndex Ty tys) : Sort u2 := bi.ToBiTypeFun Ty tys it1 it2
 
