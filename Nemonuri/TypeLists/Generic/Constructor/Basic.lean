@@ -2,7 +2,7 @@ module
 
 
 public import Nemonuri.TypeLists.Generic.Basic
-public import Nemonuri.TypeLists.Generic.AritySplitter
+
 
 
 @[expose] public section
@@ -16,7 +16,7 @@ universe u u2
 variable {Ty: Type u} {tys: List (Type u)} {arity: Nat}
 
 
-structure Constructor (gn: Generic Ty tys arity) where
+structure Constructor (gn: Generic.{u, u2} Ty tys arity) where
   construct (args: List.Vector (TypeIndex Ty tys) arity) : gn.ToType args
 
 /-
@@ -68,42 +68,7 @@ def one (Tpi: TypeIndex Ty tys → Sort u2) (pi: (ti: TypeIndex Ty tys) → Tpi 
 def two (Tpi₂: TypeIndex Ty tys → TypeIndex Ty tys → Sort u2) (pi₂: (ti1 ti2: TypeIndex Ty tys) → Tpi₂ ti1 ti2) : Constructor (Generic.two Tpi₂) :=
   ⟨fun args => pi₂ args.head args.tail.head⟩
 
-/-
-theorem specialize_generalize_apply (Tf: List.Vector (TypeIndex Ty tys) (arity+1) → Sort u2)
-  (f: (args: List.Vector (TypeIndex Ty tys) (arity+1)) → Tf args) (args: List.Vector (TypeIndex Ty tys) (arity+1))
-  : generalize _ (specialize Tf f) args = (f args |> cast (Generic.specialize_generalize_apply Tf args |>.symm)) := by
-  symm
-  simp [cast_eq_iff_heq]
-  dsimp [generalize, specialize]
-  congr
-  symm
-  exact List.Vector.cons_head_tail _
 
-theorem pred_succ_apply (gn: Generic Ty tys (arity+1)) (gnc: Constructor gn) (args: List.Vector (TypeIndex Ty tys) (arity+1))
-  : (succ _ gnc.pred).construct args = (gnc.construct args |> cast (by congr; exact (Generic.pred_succ gn).symm)) := by
-  symm
-  simp [cast_eq_iff_heq]
-  rcases gnc with ⟨f⟩
-  dsimp [succ, pred]
-  have lm1 := specialize_generalize_apply gn.ToType f args
-  rewrite [Eq.comm] at lm1
-  simp [cast_eq_iff_heq] at lm1
-  exact lm1
--/
-
-/-
-@[elab_as_elim]
-def recZeroSucc.{um}
-  {motive: (arity: Nat) → Generic Ty tys arity → Sort um}
-  (zero: (α: Sort u2) → motive 0 (.zero α))
-  (succ: (arity: Nat) → (f: TypeIndex Ty tys → Generic Ty tys arity) → ((ti: TypeIndex Ty tys) → motive arity (f ti)) → motive (arity+1) (.succ f))
-  (arity: Nat) (t: Generic Ty tys arity)
-  : motive arity t :=
-  match arity with
-  | 0 => zero (t.ToType (List.Vector.nil)) |> cast (by congr; exact zero_eta _)
-  | arity+1 =>
-    succ arity t.pred (fun ti => recZeroSucc zero succ arity (t.pred ti)) |> cast (by congr; exact pred_succ _)
--/
 
 @[elab_as_elim]
 def recZeroSucc.{um}
