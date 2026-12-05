@@ -3,6 +3,7 @@ module
 
 public import Nemonuri.TypeLists.TypeIndex.Basic
 public import Mathlib.Data.List.Induction
+public import Nemonuri.Data.List.AppendLast
 
 @[expose] public section
 
@@ -14,53 +15,67 @@ universe u
 
 namespace Explicit
 
-/-
-Reversed Tye 0 Tye [Ty1, Ty2]
-Explicit Tye 0 Tye [Ty2, Ty1]
-
-Reversed Tye 1 Ty1 [Tye, Ty2]
-Explicit Tye 2 Ty1 [Ty2, Tye]
-
-Reversed
-
--/
 
 def Reversed (Tye: Type u) (revIdx: ℕ) (TyL: Type u) (revTys: List (Type u)) : Prop :=
-  Explicit Tye (revTys.length - revIdx) ((TyL::revTys).getLast (by simp)) (TyL::revTys).dropLast.reverse
+  Explicit Tye (revTys.length - revIdx) ((TyL::revTys).getLast (List.cons_ne_nil _ _)) (TyL::revTys).dropLast.reverse
 
-/-
-structure Reversed (Tye: Type u) (revIdx: ℕ) (TyL: Type u) (revTys: List (Type u)) : Prop where
-  le_length : revIdx ≤ revTys.length
-  explicit : Explicit Tye (revTys.length - revIdx) TyL revTys.reverse
--/
-
-/-
-def Reversed (Tye: Type u) (revIdx: ℕ) (revTys: List (Type u)) (TyL: Type u) : Prop := Explicit Tye (revTys.length - revIdx) TyL revTys.reverse
--/
 
 
 @[defeq]
-theorem reversed_def {Tye: Type u} {revIdx: ℕ}  {TyL: Type u} {revTys: List (Type u)}
-  : (Reversed Tye revIdx TyL revTys) = Explicit Tye (revTys.length - revIdx) ((TyL::revTys).getLast (by simp)) (TyL::revTys).dropLast.reverse :=
+theorem reversed_def {Tye: Type u} {revIdx: ℕ} {TyL: Type u} {revTys: List (Type u)}
+  : (Reversed Tye revIdx TyL revTys) = Explicit Tye (revTys.length - revIdx) ((TyL::revTys).getLast (List.cons_ne_nil _ _)) (TyL::revTys).dropLast.reverse :=
   rfl
 
+section Defs
+
+variable {Tye: Type u} {idx: ℕ} {Ty: Type u} {tys: List (Type u)}
+
+def LastType (_: Explicit Tye idx Ty tys) : Type u := (Ty::tys).getLast (List.cons_ne_nil _ _)
+
+def reversedTailTypes (_: Explicit Tye idx Ty tys) : List (Type u) := (Ty::tys).dropLast.reverse
+
+def reversedIndex (_: Explicit Tye idx Ty tys) : ℕ := (tys.length - idx)
+
+end Defs
 
 namespace Reversed
+
+attribute [local simp] List.append_singleton_cons_getLast List.append_singleton_cons_dropLast
+
+def HeadType {Tye: Type u} {revIdx: ℕ} {TyL: Type u} {revTys: List (Type u)} (_: Reversed Tye revIdx TyL revTys) : Type u := ((TyL::revTys).getLast (List.cons_ne_nil _ _))
+
+def tailTypes {Tye: Type u} {revIdx: ℕ} {TyL: Type u} {revTys: List (Type u)} (_: Reversed Tye revIdx TyL revTys) : List (Type u) := (TyL::revTys).dropLast.reverse
+
+def index {Tye: Type u} {revIdx: ℕ} {TyL: Type u} {revTys: List (Type u)} (_: Reversed Tye revIdx TyL revTys) : ℕ := revTys.length - revIdx
+
+theorem explicit {Tye: Type u} {revIdx: ℕ} {TyL: Type u} {revTys: List (Type u)} (h: Reversed Tye revIdx TyL revTys) : Explicit Tye h.index h.HeadType h.tailTypes := h
+
+section Index
+
+variable {Tye: Type u} {revIdx: ℕ} {TyL: Type u} {revTys: List (Type u)}
+
+theorem index_eq_zero_iff (h: Reversed Tye revIdx TyL revTys) : (h.index = 0) ↔ (revTys.length ≤ revIdx) := by
+  dsimp [index]
+  exact Nat.sub_eq_zero_iff_le
+
+theorem index_ne_zero_iff (h: Reversed Tye revIdx TyL revTys) : (h.index ≠ 0) ↔ (revIdx < revTys.length) := by
+  have lm1 := not_iff_not.mpr h.index_eq_zero_iff
+  simpa using lm1
+
+
+end Index
 
 theorem zero_nil_refl (Tye: Type u) : Reversed Tye 0 Tye [] := by
   dsimp [reversed_def]
   exact .zero []
 
-theorem length_refl (Tye: Type u) (revTys: List (Type u)) : Reversed Tye 0 Tye revTys := by
+theorem zero (Tye: Type u) (revTys: List (Type u)) : Reversed Tye 0 Tye revTys := by
   dsimp [reversed_def]
   induction revTys using List.reverseRecOn with
   | nil =>
     simp
     exact .zero []
   | append_singleton revTys TyL lm1 =>
-    have lm2 : [TyL] ≠ [] := by simp
-    simp only [← List.cons_append]
-    rw [List.getLast_append_right lm2, List.dropLast_append_of_ne_nil lm2]
     simp
     cases revTys using List.reverseRecOn with
     | nil =>
@@ -70,199 +85,102 @@ theorem length_refl (Tye: Type u) (revTys: List (Type u)) : Reversed Tye 0 Tye r
     | append_singleton revTys TyL2 lm_t =>
       clear lm_t
       simp at lm1 ⊢
-      have lm3 : [TyL2] ≠ [] := by simp
-      simp only [← List.cons_append] at lm1
-      rw [List.getLast_append_right lm3, List.dropLast_append_of_ne_nil lm3] at lm1
-      simp at lm1
       exact lm1.succ (revTys.length + 1) TyL
 
-#print length_refl
-
-/-
-    rcases revTys with _ | ⟨TyH, revTys⟩
-    · simp
-      apply Explicit.succ
-      exact .zero []
-    · simp at lm1 ⊢
--/
-    --simp [List.getLast_append_right lm1]
-
-
-/-
-theorem zero_nil_refl (Tye: Type u) : Reversed Tye 0 Tye [] := by
-  refine .mk ?_ ?_
-  · exact Nat.zero_le _
-  · dsimp
-    exact .zero []
-
-theorem length_refl (Tye: Type u) (revTys: List (Type u)) : Reversed Tye revTys.length Tye revTys := by
-  refine .mk ?_ ?_
-  · apply Nat.le_of_eq
+theorem type_eq_of_zero {Tye: Type u} {TyL: Type u} {revTys: List (Type u)} (h: Reversed Tye 0 TyL revTys) : Tye = TyL := by
+  dsimp [reversed_def] at h
+  induction revTys using List.reverseRecOn with
+  | nil =>
+    simp at h
+    rcases h
     rfl
-  · simp only [Nat.sub_self]
-    exact .zero _
-
-theorem snocType {Tye: Type u} {revIdx: ℕ} {revTys: List (Type u)} {TyL1: Type u} (h: Reversed Tye revIdx TyL1 revTys) (TyL2: Type u)
-  : Reversed Tye (revIdx+1) TyL2 (TyL1::revTys) := by
-  rcases h with ⟨lm1, lm2⟩
-  refine .mk ?_ ?_
-  · simpa using lm1
-  · simp
--/
-/-
-    induction revTys using List.reverseRecOn with
-    | nil => simp at lm1
-    | append_singleton revTys TyL3 lm3 =>
-      simp at lm1 lm2 ⊢
--/
-/-
-  rcases h with ⟨lm1, lm2⟩
-  refine .mk ?_ ?_
-  · refine Nat.le_trans lm1 ?_
-    simp
-  · simp
-    induction revTys using List.reverseRecOn with
+  | append_singleton revTys TyL2 lm1 =>
+    simp at h
+    cases revTys using List.reverseRecOn with
     | nil =>
-      simp at lm2 ⊢
-      rcases lm2
-      simp at lm1
-      subst lm1
-      apply Explicit.succ
-      exact .zero []
+      simp at h
+      rcases h
+      rename_i lm1
+      rcases lm1
+      rfl
     | append_singleton revTys TyL3 lm_t =>
--/
---conv => arg 2; rw [Nat.sub_add_comm lm1]
---    generalize lm3: revTys.length - revIdx = idx at ⊢ lm2
-      --simp at lm1 lm2 ⊢
-/-
-      rcases lm2
-      · simp
--/
-/-
-    rcases revTys with _ | ⟨Ty3, revTys⟩
-    · simp at lm2 lm3 ⊢
-      rewrite [Eq.comm] at lm3
-      subst lm3
-      rcases lm2
-      apply Explicit.succ
-      exact .zero []
-    · simp at lm1 lm2 lm3 ⊢
--/
-/-
+      clear lm_t
+      simp at lm1 h
+      rcases h
+      apply lm1
+      assumption
 
--/
 
-    --have := Nat.sub_add_comm
-
-/-
-theorem pred {Tye: Type u} {revIdx: ℕ} {revTys: List (Type u)} {TyL1 TyL2: Type u} (h: Reversed Tye (revIdx) (TyL1::revTys) TyL2) --(req: revIdx ≠ 0)
-  : Reversed Tye revIdx revTys TyL2 := by
-  dsimp [reversed_def] at h ⊢
-  simp at h
-  cases revTys using List.reverseRecOn with
-  | nil =>
-    simp at h ⊢
-    have lm1 := h.index_le_length
--/
-
-/-
-theorem succ {Tye: Type u} {revIdx: ℕ} {revTys: List (Type u)} {TyL1: Type u} (h: Reversed Tye revIdx revTys TyL1) (TyL2: Type u)
-  : Reversed Tye (revIdx) (TyL1::revTys) TyL2 := by
-  dsimp [reversed_def] at h ⊢
+theorem of_explicit_zero {Tye: Type u} {tys: List (Type u)} (req: Explicit Tye 0 Tye tys) : Reversed Tye req.reversedIndex req.LastType req.reversedTailTypes := by
+  dsimp [Explicit.reversedIndex, Explicit.LastType, Explicit.reversedTailTypes, reversed_def]
   simp
-  --generalize lm1: (revTys.length - revIdx) = idx at h
-  cases revTys using List.reverseRecOn with
-  | nil =>
--/
+  cases tys using List.reverseRecOn <;> simpa using req
 
-/-
-  dsimp [reversed_def] at h ⊢
+
+theorem of_explicit {Tye: Type u} {i: ℕ} {Ty: Type u} {tys: List (Type u)} (req: Explicit Tye i Ty tys) : Reversed Tye req.reversedIndex req.LastType req.reversedTailTypes := by
+  rcases req with _ | ⟨i, _, Ty2, tys, req⟩
+  · exact of_explicit_zero (.zero tys)
+  · have lm1 := of_explicit req
+    dsimp [Explicit.reversedIndex, Explicit.LastType, Explicit.reversedTailTypes, reversed_def] at ⊢ lm1
+    simp at ⊢ lm1
+    cases tys using List.reverseRecOn with
+    | nil =>
+      simp at lm1 ⊢
+      exact lm1.succ _ _
+    | append_singleton tys TyL lm_t =>
+      clear lm_t
+      simp at ⊢ lm1
+      refine Eq.mp ?_ (lm1.succ _ Ty)
+      congr
+      omega
+
+
+theorem succ (Tye: Type u) (revIdx: ℕ) (TyL1 TyL2: Type u) (revTys: List (Type u)) (h: Reversed Tye revIdx TyL2 revTys) : Reversed Tye (revIdx+1) TyL1 (TyL2::revTys) := by
+  dsimp [reversed_def] at ⊢ h
   simp
-  generalize lm1: (revTys.length - revIdx) = idx at h
-  have lm2 := h.index_le_length
-  simp at lm2
-  cases revTys using List.reverseRecOn with
-  | nil =>
-    simp at h ⊢ lm2 lm1
--/
-/-
   cases revTys using List.reverseRecOn with
   | nil =>
     simp at h ⊢
     rcases h
-    simp at lm1
--/
-
-/-
-theorem zero (Tye: Type u) (revTys: List (Type u)) : Reversed Tye 0 revTys Tye := by
-  dsimp [reversed_def]
-  exact .zero _
--/
-
---theorem cons
-
-
-/-
-
--/
-
-/-
-theorem append_singleton {Tye: Type u} {revIdx: ℕ} {revTys: List (Type u)} {TyL: Type u} (h: Reversed Tye revIdx revTys TyL) (TyL2: Type u)
-  : Reversed Tye (revIdx + 1) (revTys ++ [TyL]) TyL2 := by
-  dsimp [reversed_def] at h ⊢
-  simp
--/
-
-/-
-theorem of_explicit {Tye: Type u} {idx: ℕ} {Ty: Type u} {tys: List (Type u)} (req: Explicit Tye idx Ty tys)
-  : Reversed Tye (tys.length - idx) ((tys.reverse ++ [Ty]).tail) ((Ty :: tys).getLast (by simp)) := by
--/
-/-
-  rcases tys with _ | ⟨Ty1, tys⟩
-  · rcases req
-    dsimp [reversed_def]
-    exact .zero []
-  · dsimp [reversed_def]
-    simp
-    rcases req
-    · simp
--/
-/-
-  cases tys using List.reverseRec
-  · dsimp [reversed_def]
-    simp
-    rcases req
-    exact .zero []
-  · rename_i tys Ty1 lm_t
+    exact .zero _
+  | append_singleton revTys TyL3 lm_t =>
     clear lm_t
-    simp
--/
+    simp at ⊢ h
+    have lm1 := h.appendRight [TyL1]
+    simpa using lm1
+
+theorem length_of_le {Tye: Type u} {revIdx: ℕ} {TyL: Type u} {revTys: List (Type u)} (h: Reversed Tye revIdx TyL revTys) (req: revTys.length ≤ revIdx) : Reversed Tye revTys.length TyL revTys := by
+  rewrite [← h.index_eq_zero_iff] at req
+  dsimp [index] at req
+  dsimp [reversed_def] at h ⊢
+  simp [req] at h
+  simpa using h
+
+-- revIdx ≤ revTys.length
+
 /-
-  rcases tys with _ | ⟨Ty1, tys⟩
-  · simp
-    dsimp [reversed_def]
-    rcases req
-    exact .zero []
-  · simp
-    dsimp [reversed_def]
-    simp
+def recZeroSucc.{um} (Tye: Type u)
+  {motive: (revIdx: ℕ) → (TyL: Type u) → (revTys: List (Type u)) → (Reversed Tye revIdx TyL revTys) → Sort um}
+  (zero: (revTys: List (Type u)) → motive 0 Tye revTys (.zero Tye revTys))
+  (succ: (revIdx: ℕ) → (TyL1 TyL2: Type u) → (revTys: List (Type u)) → (req: Reversed Tye revIdx TyL2 revTys)
+         → (motive revIdx TyL2 revTys req) → (motive (revIdx+1) TyL1 (TyL2::revTys) (.succ Tye revIdx TyL1 TyL2 revTys req)))
+  (revIdx: ℕ) (TyL: Type u) (revTys: List (Type u)) (t: Reversed Tye revIdx TyL revTys)
+  : motive revIdx TyL revTys t :=
+  match revIdx with
+  | 0 => zero revTys |> cast (by congr; exact t.type_eq_of_zero)
+  | revIdx+1 =>
+  match revTys with
+  | [] => zero revTys |> cast (by)
 -/
-  --simp
-
-
 
 end Reversed
 
-
-/-
-@[defeq]
-theorem reversed_def {Tye: Type u} {revIdx: ℕ} {tys: List (Type u)} {TyL: Type u}
-  : (Reversed Tye revIdx tys TyL) = Explicit Tye (tys.length - revIdx) ((tys ++ [TyL]).head (by simp)) ((tys ++ [TyL]).tail) :=
-  rfl
--/
-
-
-
 end Explicit
+
+
+structure Reversed (TyL: Type u) (revTys: List (Type u)) where
+  ToType: Type u
+  index: Nat
+  explicit: TypeIndex.Explicit.Reversed ToType index TyL revTys
 
 end Nemonuri.TypeLists.TypeIndex

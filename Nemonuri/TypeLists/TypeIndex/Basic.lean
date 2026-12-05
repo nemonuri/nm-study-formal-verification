@@ -30,32 +30,16 @@ theorem index_le_length {Tye: Type u} {i: Nat} {Ty: Type u} {tys: List (Type u)}
   · simp
     exact index_le_length h
 
---
---theorem index_le_length {Ty tys} (it: TypeIndex Ty tys) : it.index ≤ tys.length := by
 
-/-
-#check List.foldlRecOn
-
-theorem reverse {Tye: Type u} {i: Nat} {Ty: Type u} {tys: List (Type u)} (expl: Explicit Tye i Ty tys) : Explicit Tye (tys.length - i) (tys.getLast?.getD Ty) tys.dropLast.reverse := by
-  rcases lm1: tys.reverse with _ | ⟨TyR, tysR⟩
-  · simp at lm1
-    subst lm1
+theorem appendRight {Tye: Type u} {i: Nat} {Ty: Type u} {tys: List (Type u)} (h: Explicit Tye i Ty tys) (tys2: List (Type u)) : Explicit Tye i Ty (tys ++ tys2) := by
+  rcases h with _ | ⟨i,_,Ty1,tys,h⟩
+  · exact .zero _
+  · apply Explicit.succ
     simp
-    rcases expl
-    exact .zero []
-  · simp at lm1
-    simp [lm1]
--/
-  --rcases expl with _ | ⟨i, _, _, _, expl⟩
-  --· simp
-/-
-  rcases expl with _ | ⟨i, _, _, _, expl⟩
-  · simp
-    rcases tys with _ | ⟨_,tys⟩
-    · dsimp
-      exact .zero []
-    · simp
--/
+    exact h.appendRight (tys2)
+
+theorem ne_nil_of_index_add_one {Tye: Type u} {i: Nat} {Ty: Type u} {tys: List (Type u)} (h: Explicit Tye (i+1) Ty tys) : tys ≠ [] := by
+  rcases h; simp
 
 end Explicit
 
