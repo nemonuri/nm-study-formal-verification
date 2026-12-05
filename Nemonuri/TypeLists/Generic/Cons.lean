@@ -16,7 +16,7 @@ variable {Ty: Type u} {tys: List (Type u)}
 def consMono (gs: Schema.Mono) (Ty0: Type u) (gn: Generic Ty tys 1) : Generic Ty0 (Ty::tys) 1 :=
   ⟨fun args =>
     let ti := args.head
-    if h1: ti.index = 0 then gs.ToType₁ ti else gn.ToType ((ti.pred h1)::ᵥ(.nil))⟩
+    if h1: ti.index = 0 then gs.ToType₁ ti else gn.ToType ((ti.tailType h1)::ᵥ(.nil))⟩
 
 def consBi (gs: Schema.Bi) (Ty0: Type u) (gn: Generic Ty tys 2) : Generic Ty0 (Ty::tys) 2 :=
   ⟨fun args =>
@@ -24,7 +24,7 @@ def consBi (gs: Schema.Bi) (Ty0: Type u) (gn: Generic Ty tys 2) : Generic Ty0 (T
     let ti2 := args.tail.head
     if h1: ti1.index ≠ 0 then
       if h2: ti2.index ≠ 0 then
-        gn.ToType ((ti1.pred h1)::ᵥ(ti2.pred h2)::ᵥ(.nil))
+        gn.ToType ((ti1.tailType h1)::ᵥ(ti2.tailType h2)::ᵥ(.nil))
       else
         gs.ToType₂ ti1 ti2
     else

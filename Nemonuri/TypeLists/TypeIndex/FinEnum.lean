@@ -22,10 +22,10 @@ theorem range_nodup {Ty tys} (tl: TypeList Ty tys) : tl.range.Nodup := by
     refine ⟨?_, ?_⟩
     · intro _ _ lm1
       simp [TypeIndex.ext_iff] at lm1
-      dsimp [TypeIndex.succ, TypeIndex.zero] at lm1
+      dsimp [consType, TypeIndex.zero] at lm1
       simp only [reduceCtorEq] at lm1
     · refine List.Nodup.map ?_ ?_
-      · exact TypeIndex.succ_injective
+      · exact consType_injective
       · exact range_nodup tl2
 
 end TypeList

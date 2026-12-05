@@ -24,6 +24,11 @@ def listVector {arity: ℕ} (tiv: Vector Ty tys arity) : List.Vector (TypeIndex 
 
 def ofListVector {arity: ℕ} (lv: List.Vector (TypeIndex Ty tys) arity) : Vector Ty tys arity := lv
 
+abbrev nil : Vector Ty tys 0 := List.Vector.nil
+
+@[defeq, simp]
+theorem nil_def : (Vector.nil: Vector Ty tys 0) = List.Vector.nil := rfl
+
 def one (ti: TypeIndex Ty tys) : List.Vector (TypeIndex Ty tys) 1 := ti::ᵥ(.nil)
 
 def two (ti1 ti2: TypeIndex Ty tys) : List.Vector (TypeIndex Ty tys) 2 := ti1::ᵥti2::ᵥ(.nil)
@@ -134,23 +139,26 @@ theorem tail_minIndex_ne_zero_of_minIndex_ne_zero {arity} (tiv: Vector Ty tys (a
     exact forall_cons_minIndex_eq_zero_of_index_ne_zero_and_cons_minIndex_eq_zero ti2 tiv lm2 lm1 ti
 
 
-def pred {Ty1 Ty2: Type u} {tys: List (Type u)} {arity: ℕ} (tiv: Vector Ty1 (Ty2::tys) (arity+1)) (req: tiv.minIndex ≠ 0) : Vector Ty2 tys (arity+1) :=
-  let ti : TypeIndex Ty2 tys := tiv.head.pred (head_index_ne_zero_of_minIndex_ne_zero tiv req)
+def tailType {Ty1 Ty2: Type u} {tys: List (Type u)} {arity: ℕ} (tiv: Vector Ty1 (Ty2::tys) (arity+1)) (req: tiv.minIndex ≠ 0) : Vector Ty2 tys (arity+1) :=
+  let ti : TypeIndex Ty2 tys := tiv.head.tailType (head_index_ne_zero_of_minIndex_ne_zero tiv req)
   match arity with
   | 0 => .one ti
   | _+1 =>
-    let tiv := pred tiv.tail (tail_minIndex_ne_zero_of_minIndex_ne_zero tiv req)
+    let tiv := tailType tiv.tail (tail_minIndex_ne_zero_of_minIndex_ne_zero tiv req)
     ti ::ᵥ tiv
 
 
+def consType (Ty0: Type u) (tiv: Vector Ty tys arity) : Vector Ty0 (Ty::tys) arity := tiv.map (fun ti => ti.consType Ty0)
 
+@[defeq, simp]
+theorem consType_nil (Ty0: Type u) : consType Ty0 (.nil: Vector Ty tys 0) = (.nil: Vector Ty0 (Ty::tys) 0) := by
+  dsimp [consType]
 
-
-
-
---def pred (tiv: Vector Ty tys arity) (req: tiv.minIndex ≠ 0)
-
- --(List.Vector.map (TypeIndex.index) tiv).toList.min (by rcases tiv with ⟨_, lm1⟩; simp; intro lm2; subst lm2; simp at lm1)
+@[defeq, simp]
+theorem consType_cons (Ty0: Type u) (ti: TypeIndex Ty tys) (tiv: Vector Ty tys arity)
+  : consType Ty0 (ti ::ᵥ tiv) = ((ti.consType Ty0) ::ᵥ (tiv.consType Ty0)) := by
+  dsimp [consType]
+  simp only [List.Vector.map_cons]
 
 end Vector
 

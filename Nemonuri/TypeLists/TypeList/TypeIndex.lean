@@ -87,8 +87,8 @@ theorem range_single (tt: TypeList Ty []) : tt.range = [tt.headTypeIndex] := by
 
 
 
-theorem cons_range_eq (Ty: Type u) {Ty2: Type u} {tys: List (Type u)} (tt: TypeList Ty2 tys)
-  : (tt.cons Ty).range = (TypeIndex.zero Ty (Ty2::tys))::(tt.range.map (fun ti => ti.succ Ty)) := by
+theorem consType_range_eq (Ty: Type u) {Ty2: Type u} {tys: List (Type u)} (tt: TypeList Ty2 tys)
+  : (tt.cons Ty).range = (TypeIndex.zero Ty (Ty2::tys))::(tt.range.map (fun ti => ti.consType Ty)) := by
   dsimp [range]
   dsimp [tail_length, length]
   simp [List.range_eq_cons_range'_1]
@@ -100,11 +100,11 @@ theorem cons_range_eq (Ty: Type u) {Ty2: Type u} {tys: List (Type u)} (tt: TypeL
     simp
     refine ⟨?_, ?_⟩
     · apply TypeIndex.ext
-      dsimp [getTypeIndex, TypeIndex.succ]
+      dsimp [getTypeIndex, TypeIndex.consType]
     · refine List.range'_pmap_congr 2 1 tys.length (fun s n => n < tys.length + s) _ _ _ _ ?_
       intro idx lm1
       apply TypeIndex.ext
-      simp [getTypeIndex, TypeIndex.succ]
+      simp [getTypeIndex, TypeIndex.consType]
       conv =>
         rhs
         rw [Nat.add_assoc]

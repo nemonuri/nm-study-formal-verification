@@ -36,7 +36,7 @@ variable {Ty1 Ty2: Type u} {tys: List (Type u)}
 
 
 def tailFun {arity: Nat} (f: TypeIndex Ty1 (Ty2::tys) → Generic Ty1 (Ty2::tys) arity) (arg: TypeIndex Ty2 tys) : Generic Ty2 tys arity :=
-  (f (arg.succ Ty1)).tail
+  (f (arg.consType Ty1)).tail
 
 
 def tail {arity: Nat} (gn: Generic Ty1 (Ty2::tys) arity) : Generic Ty2 tys arity :=
