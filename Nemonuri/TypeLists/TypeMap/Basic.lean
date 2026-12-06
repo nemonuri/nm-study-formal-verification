@@ -1,7 +1,7 @@
 module
 
 public import Nemonuri.TypeLists.TypeIndex.Basic
-public import Mathlib.Data.PFunctor.Univariate.Basic
+
 
 @[expose] public section
 
@@ -18,10 +18,26 @@ structure TypeMap (Ty: Type u) (tys: List (Type u)) where
 
 namespace TypeMap
 
+variable {Ty: Type u} {tys: List (Type u)}
 
-def pfunctor {Ty: Type u} {tys: List (Type u)} (tm: TypeMap Ty tys) : PFunctor where
-  A := TypeIndex Ty tys
-  B := tm.ToType
+@[ext]
+protected theorem ext {tm1 tm2: TypeMap Ty tys} (req: ∀ti, tm1.ToType ti = tm2.ToType ti) : tm1 = tm2 := by
+  rcases tm1 with ⟨f1⟩
+  rcases tm2 with ⟨f2⟩
+  simp at ⊢ req
+  apply funext
+  exact req
+
+def const (tm: TypeMap Ty tys) (α: Sort u2) (ti: TypeIndex Ty tys) (x: α) : (tm.ToType ti) → α := fun _ => x
+
+abbrev monomial (Ty: Type u) (tys: List (Type u)) (α: Sort u2) : TypeMap Ty tys := ⟨fun _ => α⟩
+
+@[defeq]
+theorem monomial_toType (α: Sort u2) (ti: TypeIndex Ty tys) : (monomial Ty tys α).ToType ti = α := rfl
+
+
+instance : Zero (TypeMap Ty tys) := ⟨monomial Ty tys PEmpty⟩
+
 
 
 structure ValueMap {Ty: Type u} {tys: List (Type u)} (tm: TypeMap Ty tys) where
