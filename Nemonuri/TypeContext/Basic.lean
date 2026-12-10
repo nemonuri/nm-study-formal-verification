@@ -41,6 +41,35 @@ end TypeOp
 
 def TypeOpVec (opLen: ℕ) : Type (u+1) := Vector3 TypeOp.{u} opLen
 
+@[defeq]
+theorem typeOpVec_def {opLen: ℕ} : TypeOpVec opLen = Vector3 TypeOp.{u} opLen := rfl
+
+namespace TypeOpVec
+
+protected def nil : TypeOpVec 0 := Vector3.nil
+
+def consOp (tyop: TypeOp.{u}) {opLen: ℕ} (tyopv: TypeOpVec.{u} opLen) : TypeOpVec (opLen + 1) := tyopv.cons tyop
+
+def tailOp {opLen: ℕ} (tyopv: TypeOpVec.{u} (opLen+1)) : TypeOpVec opLen := tyopv.tail
+
+def headOp {opLen: ℕ} (tyopv: TypeOpVec.{u} (opLen+1)) : TypeOp := tyopv.head
+
+@[simp]
+theorem consOp_headOp_tailOp {opLen: ℕ} (tyopv: TypeOpVec.{u} (opLen+1)) : (tyopv.tailOp.consOp tyopv.headOp) = tyopv := Vector3.cons_head_tail _
+
+@[simp]
+theorem pred_tailOp_nth {opLen: ℕ} (tyopv: TypeOpVec.{u} (opLen+1)) (idx: Fin2 (opLen+1)) (req: idx ≠ Fin2.fz) : tyopv.tailOp.nth (idx.pred req) = tyopv.nth idx := by
+  rcases idx
+  · simp at req
+  · dsimp [Fin2.pred]
+    simp
+    dsimp [tailOp, Vector3.nth]
+    unfold Vector3.tail
+    rfl
+
+end TypeOpVec
+
+
 
 inductive TypeExpr (atomLen: ℕ) (opLen: ℕ) where
   | atom (atomIdx: Fin2 atomLen)
@@ -257,6 +286,122 @@ theorem predAtomList_length {atomLen: ℕ} {opLen: ℕ} (exprs: List (TypeExpr (
 
 
 
+
+inductive ForallTypeOp {atomLen: ℕ} {opLen: ℕ} (P: Fin2 opLen → Prop) : TypeExpr atomLen opLen → Prop where
+  | atom (atomIdx: Fin2 atomLen) : ForallTypeOp P (TypeExpr.atom atomIdx)
+  | app (opIdx: Fin2 opLen) (args: List (TypeExpr atomLen opLen)) (req1: P opIdx) (req2: ∀expr ∈ args, ForallTypeOp P expr)
+        : ForallTypeOp P (TypeExpr.app opIdx args)
+
+
+section
+
+variable {atomLen: ℕ} {opLen: ℕ} {P: Fin2 opLen → Prop}
+
+namespace ForallTypeOp
+
+@[simp]
+theorem dest_atom {atomIdx: Fin2 atomLen} : ForallTypeOp P (.atom atomIdx: TypeExpr atomLen opLen) := by apply atom
+
+theorem dest_app {opIdx: Fin2 opLen} {args: List (TypeExpr atomLen opLen)} (h: ForallTypeOp P (TypeExpr.app opIdx args)) : (P opIdx) ∧ (args.Forall (ForallTypeOp P)) := by
+  rcases h
+  rw [List.forall_iff_forall_mem]
+  refine ⟨?_, ?_⟩ <;> assumption
+
+end ForallTypeOp
+
+@[simp]
+theorem forallTypeOp_app_iff {opIdx: Fin2 opLen} {args: List (TypeExpr atomLen opLen)}
+  : (ForallTypeOp P (TypeExpr.app opIdx args)) ↔ ((P opIdx) ∧ (args.Forall (ForallTypeOp P))) := by
+  constructor
+  · exact ForallTypeOp.dest_app
+  · rintro ⟨lm1, lm2⟩
+    refine ForallTypeOp.app _ _ ?_ ?_
+    · exact lm1
+    · rw [← List.forall_iff_forall_mem]
+      exact lm2
+
+end
+
+mutual
+
+variable {atomLen: ℕ} {opLen: ℕ} (P: Fin2 opLen → Prop) [DecidablePred P]
+
+def allTypeOp (expr: TypeExpr atomLen opLen) : Bool :=
+  match expr with
+  | .atom _ => .true
+  | .app opIdx exprs => (decide (P opIdx)) && allTypeOpList exprs
+
+
+def allTypeOpList (exprs: List (TypeExpr atomLen opLen)) : Bool :=
+  match exprs with
+  | [] => .true
+  | expr::exprs => (allTypeOp expr) && (allTypeOpList exprs)
+
+end
+
+mutual
+
+variable {atomLen: ℕ} {opLen: ℕ} {P: Fin2 opLen → Prop} [DecidablePred P]
+
+theorem allTypeOp_eq_true_iff_forallTypeOp (expr: TypeExpr atomLen opLen)
+  : (expr.allTypeOp P = .true) ↔ (expr.ForallTypeOp P) := by
+  rcases expr with _ | _
+  · dsimp [allTypeOp]
+    simp
+  · dsimp [allTypeOp]
+    simp
+    intro _
+    exact allTypeOpList_eq_true_iff_allTypeOpList_list_forall _
+
+theorem allTypeOpList_eq_true_iff_allTypeOpList_list_forall (exprs: List (TypeExpr atomLen opLen))
+  : (allTypeOpList P exprs = .true) ↔ (exprs.Forall (ForallTypeOp P)) := by
+  rcases exprs with _ | _
+  · dsimp [allTypeOpList]
+    simp
+  · dsimp [allTypeOpList]
+    simp
+    refine and_congr ?_ ?_
+    · exact allTypeOp_eq_true_iff_forallTypeOp _
+    · exact allTypeOpList_eq_true_iff_allTypeOpList_list_forall _
+
+end
+
+instance {atomLen: ℕ} {opLen: ℕ} {P: Fin2 opLen → Prop} [DecidablePred P] (expr: TypeExpr atomLen opLen) : Decidable (expr.ForallTypeOp P) :=
+  decidable_of_iff (expr.allTypeOp P = .true) (allTypeOp_eq_true_iff_forallTypeOp expr)
+
+instance {atomLen: ℕ} {opLen: ℕ} {P: Fin2 opLen → Prop} [DecidablePred P] (exprs: List (TypeExpr atomLen opLen)) : Decidable (exprs.Forall (ForallTypeOp P)) :=
+  decidable_of_iff (allTypeOpList P exprs = .true) (allTypeOpList_eq_true_iff_allTypeOpList_list_forall exprs)
+
+
+
+mutual
+
+variable {atomLen: ℕ} {opLen: ℕ}
+
+def predTypeOp (expr: TypeExpr atomLen (opLen+1)) (req: expr.ForallTypeOp (· ≠ Fin2.fz)) : TypeExpr atomLen opLen :=
+  match expr with
+  | .atom idx => .atom idx
+  | .app idx args =>
+    have lm1 : (idx ≠ Fin2.fz) ∧ (args.Forall (ForallTypeOp (· ≠ Fin2.fz))) := by simpa using req
+    predTypeOpList args (lm1.right) |> .app (idx.pred (lm1.left))
+
+def predTypeOpList (exprs: List (TypeExpr atomLen (opLen+1))) (req: exprs.Forall (ForallTypeOp (· ≠ Fin2.fz))) : List (TypeExpr atomLen opLen) :=
+  match exprs with
+  | [] => []
+  | expr::exprs =>
+    have lm1 : (expr.ForallTypeOp (· ≠ Fin2.fz)) ∧ (exprs.Forall (ForallTypeOp (· ≠ Fin2.fz))) := by simpa using req
+    (predTypeOp expr lm1.left)::(predTypeOpList exprs lm1.right)
+
+end
+
+theorem predTypeOpList_length {atomLen: ℕ} {opLen: ℕ} (exprs: List (TypeExpr atomLen (opLen+1))) req : (predTypeOpList exprs req).length = exprs.length := by
+  rcases exprs with _ | ⟨_, exprs⟩
+  · dsimp [predTypeOpList]
+  · dsimp [predTypeOpList]
+    simp at ⊢ req
+    exact predTypeOpList_length exprs req.right
+
+
 inductive IsWellFormed {atomLen: ℕ} {opLen: ℕ} (opVec: TypeOpVec.{u} opLen) : TypeExpr atomLen opLen → Prop where
   | atom (atomIdx: Fin2 atomLen) : IsWellFormed opVec (TypeExpr.atom atomIdx)
   | app (opIdx: Fin2 opLen) (args: List (TypeExpr atomLen opLen))
@@ -274,17 +419,17 @@ def reduceToType {expr: TypeExpr atomLen opLen} (h: IsWellFormed.{u} opVec expr)
   match expr with
   | .atom atomIdx => atomVec atomIdx
   | .app opIdx args =>
-    have lm1 : ∀expr, (expr ∈ args) → IsWellFormed opVec expr := by rcases h; assumption
+    have lm1 : args.Forall (IsWellFormed opVec) := by rcases h; rw [List.forall_iff_forall_mem]; assumption
     let tyop := opVec.nth opIdx
     have lm2 : args.length = tyop.arity := by subst tyop; rcases h; assumption
     tyop.op ((reduceToTypeVec args lm1) atomVec |> cast (by rw [lm2]))
 
-
-def reduceToTypeVec (args: List (TypeExpr atomLen opLen)) (req: ∀expr ∈ args, IsWellFormed opVec expr) (atomVec: TypeVec.{u} atomLen) : TypeVec.{u} args.length := fun idx =>
+--∀expr ∈ args, IsWellFormed opVec expr
+def reduceToTypeVec (args: List (TypeExpr atomLen opLen)) (req: args.Forall (IsWellFormed opVec)) (atomVec: TypeVec.{u} atomLen) : TypeVec.{u} args.length := fun idx =>
   match args with
   | [] => idx.toFin.elim0
   | arg::args =>
-  have lm1 : (IsWellFormed opVec arg) ∧ (∀expr ∈ args, IsWellFormed opVec expr) := by simpa using req
+  have lm1 : (IsWellFormed opVec arg) ∧ (args.Forall (IsWellFormed opVec)) := by simpa using req
   match idx with
   | Fin2.fz => reduceToType lm1.left atomVec
   | Fin2.fs idx => (reduceToTypeVec args lm1.right atomVec) idx
@@ -303,13 +448,13 @@ theorem castSucc_atom {expr: TypeExpr atomLen opLen} (h: IsWellFormed opVec expr
     refine .app _ _ ?_ ?_
     · refine Eq.trans ?_ lm1
       exact TypeExpr.castSuccAtomList_length _
-    · exact castSucc_atom_of_list exprs lm2
+    · rewrite [← List.forall_iff_forall_mem] at ⊢ lm2
+      exact castSucc_atom_of_list exprs lm2
 
 
-theorem castSucc_atom_of_list (exprs: List (TypeExpr atomLen opLen)) (req: ∀expr ∈ exprs, IsWellFormed opVec expr) : ∀expr ∈ (castSuccAtomList exprs), IsWellFormed opVec expr := by
+theorem castSucc_atom_of_list (exprs: List (TypeExpr atomLen opLen)) (req: exprs.Forall (IsWellFormed opVec)) : (castSuccAtomList exprs).Forall (IsWellFormed opVec) := by
   rcases exprs with _ | ⟨expr, exprs⟩
   · dsimp [castSuccAtomList]
-    simp
   · dsimp [castSuccAtomList]
     simp at req ⊢
     rcases req with ⟨lm1, lm2⟩
@@ -331,13 +476,13 @@ theorem succ_atom {expr: TypeExpr atomLen opLen} (h: IsWellFormed opVec expr) : 
     refine .app _ _ ?_ ?_
     · refine Eq.trans ?_ lm1
       exact TypeExpr.succAtomList_length _
-    · exact succ_atom_of_list exprs lm2
+    · rewrite [← List.forall_iff_forall_mem] at ⊢ lm2
+      exact succ_atom_of_list exprs lm2
 
 
-theorem succ_atom_of_list (exprs: List (TypeExpr atomLen opLen)) (req: ∀expr ∈ exprs, IsWellFormed opVec expr) : ∀expr ∈ (succAtomList exprs), IsWellFormed opVec expr := by
+theorem succ_atom_of_list (exprs: List (TypeExpr atomLen opLen)) (req: exprs.Forall (IsWellFormed opVec)) : (succAtomList exprs).Forall (IsWellFormed opVec) := by
   rcases exprs with _ | ⟨expr, exprs⟩
   · dsimp [succAtomList]
-    simp
   · dsimp [succAtomList]
     simp at req ⊢
     rcases req with ⟨lm1, lm2⟩
@@ -360,12 +505,12 @@ theorem succ_atom_reduceToType {expr: TypeExpr atomLen opLen} (h: IsWellFormed o
   · dsimp [succAtom]
     apply congrArg _
     rw [cast_eq_iff_heq, heq_cast_iff_heq]
-    exact succ_atom_reduceToTypeVec args atomVec α _ _
+    exact succ_atom_reduceToTypeVec args atomVec α _
 
 
 theorem succ_atom_reduceToTypeVec (args: List (TypeExpr atomLen opLen)) (atomVec: TypeVec atomLen) (α: Type u)
-  (req1: ∀expr ∈ (succAtomList args), IsWellFormed opVec expr) (req2: ∀expr ∈ args, IsWellFormed opVec expr)
-  : (reduceToTypeVec (succAtomList args) req1 (atomVec ::: α)) ≍ (reduceToTypeVec args req2 atomVec) := by
+  (req: args.Forall (IsWellFormed opVec))
+  : (reduceToTypeVec (succAtomList args) (succ_atom_of_list args req) (atomVec ::: α)) ≍ (reduceToTypeVec args req atomVec) := by
   refine Function.hfunext ?_ ?_
   · rw [succAtomList_length]
   · intro idx1 idx2 lm4
@@ -378,8 +523,8 @@ theorem succ_atom_reduceToTypeVec (args: List (TypeExpr atomLen opLen)) (atomVec
       <;> rcases idx2 with _ | ⟨idx2⟩
       · dsimp [reduceToTypeVec]
         simp
-        simp at req2
-        exact succ_atom_reduceToType req2.left atomVec α
+        simp at req
+        exact succ_atom_reduceToType req.left atomVec α
       · have lm5 req := Fin2.not_fz_heq_fs _ _ req idx2 lm4
         false_or_by_contra
         apply lm5
@@ -390,11 +535,11 @@ theorem succ_atom_reduceToTypeVec (args: List (TypeExpr atomLen opLen)) (atomVec
         symm
         exact succAtomList_length _
       · dsimp [reduceToTypeVec]
-        revert req1 req2
-        simp [succAtomList]
-        intro lm1 lm2 lm3 lm5
+        revert req
+        simp
+        intro lm1 lm2
         refine congr_heq ?_ ?_
-        · exact succ_atom_reduceToTypeVec args atomVec α _ _
+        · exact succ_atom_reduceToTypeVec args atomVec α _
         · exact Fin2.fs_hcongr _ _ (succAtomList_length _) idx1 idx2 lm4
 
 end
@@ -433,6 +578,43 @@ theorem pred_atom_of_list (exprs: List (TypeExpr (atomLen+1) opLen)) (req1: expr
 
 end
 
+mutual
+
+variable {atomLen: ℕ} {opLen: ℕ} {opVec: TypeOpVec (opLen+1)}
+
+theorem tailOp_typeOp {expr: TypeExpr atomLen (opLen+1)} (h: IsWellFormed opVec expr) (req: expr.ForallTypeOp (· ≠ Fin2.fz)) : IsWellFormed opVec.tailOp (expr.predTypeOp req) := by
+  rcases h with _ | ⟨idx, exprs, lm1, lm2⟩
+  · dsimp [TypeExpr.predTypeOp]
+    exact .atom _
+  · dsimp [TypeExpr.predTypeOp]
+    refine .app _ _ ?_ ?_
+    · revert req
+      simp
+      intro lm3 lm4
+      refine Eq.trans ?_ lm1
+      exact TypeExpr.predTypeOpList_length _ _
+    · revert req
+      simp
+      intro lm3 lm4
+      rw [← List.forall_iff_forall_mem] at ⊢ lm2
+      exact tailOp_typeOp_of_list exprs lm2 lm4
+
+
+theorem tailOp_typeOp_of_list (exprs: List (TypeExpr atomLen (opLen+1))) (req1: exprs.Forall (IsWellFormed opVec)) (req2: exprs.Forall (ForallTypeOp (· ≠ Fin2.fz)))
+  : (predTypeOpList exprs req2).Forall (IsWellFormed opVec.tailOp) := by
+  rcases exprs with _ | ⟨expr, exprs⟩
+  · dsimp [predTypeOpList]
+  · dsimp [predTypeOpList]
+    revert req1 req2
+    simp
+    intro lm1 lm2 lm3 lm4
+    refine ⟨?_, ?_⟩
+    · exact tailOp_typeOp lm1 lm3
+    · exact tailOp_typeOp_of_list exprs lm2 lm4
+
+end
+
+
 
 mutual
 
@@ -449,14 +631,11 @@ theorem pred_atom_reduceToType {expr: TypeExpr (atomLen+1) opLen} (h: IsWellForm
     rw [cast_eq_iff_heq, heq_cast_iff_heq]
     revert req
     simp
-    refine pred_atom_reduceToTypeVec args ?_
-    rcases h
-    rw [List.forall_iff_forall_mem]
-    assumption
+    exact pred_atom_reduceToTypeVec args _
 
 
 theorem pred_atom_reduceToTypeVec (args: List (TypeExpr (atomLen+1) opLen)) (req1: args.Forall (IsWellFormed opVec)) (req2: args.Forall (ForallAtom (· ≠ Fin2.fz)))
-  : (reduceToTypeVec (predAtomList args req2) (List.forall_iff_forall_mem.mp (pred_atom_of_list _ req1 req2)) atomVec) ≍ (reduceToTypeVec args (List.forall_iff_forall_mem.mp req1) (atomVec ::: α)) := by
+  : (reduceToTypeVec (predAtomList args req2) ((pred_atom_of_list _ req1 req2)) atomVec) ≍ (reduceToTypeVec args (req1) (atomVec ::: α)) := by
   refine Function.hfunext ?_ ?_
   · rw [predAtomList_length]
   · intro idx1 idx2 lm4
@@ -486,11 +665,64 @@ theorem pred_atom_reduceToTypeVec (args: List (TypeExpr (atomLen+1) opLen)) (req
         simp [predAtomList]
         intro lm1 lm2 lm3 lm4 idx1 lm5
         refine congr_heq ?_ ?_
-        · refine pred_atom_reduceToTypeVec _ ?_ _
-          exact lm2
+        · exact pred_atom_reduceToTypeVec _ _ _
         · exact Fin2.fs_hcongr _ _ (predAtomList_length _ _) idx1 idx2 lm5
 
 end
+
+mutual
+
+variable {atomLen: ℕ} {opLen: ℕ} {opVec: TypeOpVec (opLen+1)} (atomVec: TypeVec atomLen)
+
+theorem tailOp_typeOp_reduceToType {expr: TypeExpr atomLen (opLen+1)} (h: IsWellFormed opVec expr) (req: expr.ForallTypeOp (· ≠ Fin2.fz))
+  : (h.tailOp_typeOp req).reduceToType atomVec = h.reduceToType atomVec := by
+  unfold reduceToType
+  rcases expr with _ | ⟨opIdx, args⟩
+  · dsimp [predTypeOp]
+  · dsimp [predTypeOp]
+    rcases req with _ | ⟨_,_, lm1, lm2⟩
+    refine congr_heq ?_ ?_
+    · rw [TypeOpVec.pred_tailOp_nth opVec opIdx lm1]
+    · simp only [heq_cast_iff_heq, cast_heq_iff_heq]
+      exact tailOp_typeOp_reduceToTypeVec args _ _
+
+
+theorem tailOp_typeOp_reduceToTypeVec (args: List (TypeExpr atomLen (opLen+1))) (req1: args.Forall (IsWellFormed opVec)) (req2: args.Forall (ForallTypeOp (· ≠ Fin2.fz)))
+  : (reduceToTypeVec (predTypeOpList args req2) ((tailOp_typeOp_of_list _ req1 req2)) atomVec) ≍ (reduceToTypeVec args (req1) atomVec) := by
+  refine Function.hfunext ?_ ?_
+  · rw [predTypeOpList_length]
+  · intro idx1 idx2 lm4
+    rcases args with _ | ⟨arg, args⟩
+    · dsimp at idx2
+      exact idx2.toFin.elim0
+    · simp at idx2 ⊢
+      dsimp [predTypeOpList] at ⊢ idx1
+      rcases idx1 with _ | ⟨idx1⟩
+      <;> rcases idx2 with _ | ⟨idx2⟩
+      · dsimp [reduceToTypeVec]
+        revert req1 req2
+        simp
+        intro lm1 lm2 lm3 lm4 lm5
+        exact tailOp_typeOp_reduceToType _ _
+      · have lm5 req := Fin2.not_fz_heq_fs _ _ req idx2 lm4
+        false_or_by_contra
+        apply lm5
+        exact predTypeOpList_length _ _
+      · have lm5 req := Fin2.not_fz_heq_fs _ _ req idx1 lm4.symm
+        false_or_by_contra
+        apply lm5
+        symm
+        exact predTypeOpList_length _ _
+      · dsimp [reduceToTypeVec]
+        revert req1 req2
+        simp [predTypeOpList]
+        intro lm1 lm2 lm3 lm4 idx1 lm5
+        refine congr_heq ?_ ?_
+        · exact tailOp_typeOp_reduceToTypeVec _ _ _
+        · exact Fin2.fs_hcongr _ _ (predTypeOpList_length _ _) idx1 idx2 lm5
+
+end
+
 
 
 
@@ -511,17 +743,15 @@ variable {atomLen: ℕ} {opLen: ℕ}
 
 structure IsWellFormedArgList (opVec: TypeOpVec.{u} opLen) (opIdx: Fin2 opLen) (args: List (TypeExpr atomLen opLen)) : Prop where
   length_eq_arity: args.length = (opVec.nth opIdx).arity
-  elem_isWellFormed (expr: TypeExpr atomLen opLen) : (expr ∈ args) → expr.IsWellFormed opVec
+  elem_isWellFormed : args.Forall (TypeExpr.IsWellFormed opVec)
 
 theorem isWellFormedArgList_iff {opVec: TypeOpVec.{u} opLen} {opIdx: Fin2 opLen} {args: List (TypeExpr atomLen opLen)}
   : (IsWellFormedArgList opVec opIdx args) ↔ (args.length = (opVec.nth opIdx).arity ∧ args.Forall (TypeExpr.IsWellFormed opVec)) := by
   constructor
   · rintro ⟨lm1, lm2⟩
-    refine ⟨lm1, ?_⟩
-    exact List.forall_iff_forall_mem.mpr lm2
+    exact ⟨lm1, lm2⟩
   · rintro ⟨lm1, lm2⟩
-    refine ⟨lm1, ?_⟩
-    exact List.forall_iff_forall_mem.mp lm2
+    exact ⟨lm1, lm2⟩
 
 namespace IsWellFormedArgList
 
@@ -557,7 +787,7 @@ theorem succ_atom_reduceToTypeVec (h: IsWellFormedArgList opVec opIdx args) (ato
   : h.succ_atom.reduceToTypeVec (atomVec ::: α) = h.reduceToTypeVec atomVec := by
   dsimp [reduceToTypeVec]
   rw [cast_eq_iff_heq, heq_cast_iff_heq]
-  exact TypeExpr.IsWellFormed.succ_atom_reduceToTypeVec _ _ _ _ _
+  exact TypeExpr.IsWellFormed.succ_atom_reduceToTypeVec _ _ _ _
 
 theorem succ_atom_reduceToType (h: IsWellFormedArgList opVec opIdx args) (atomVec: TypeVec.{u} atomLen) (α: Type u)
   : h.succ_atom.reduceToType (atomVec ::: α) = h.reduceToType atomVec := by
@@ -574,17 +804,14 @@ theorem pred_atom (h: IsWellFormedArgList opVec opIdx args) (req: args.Forall (T
   refine .mk ?_ ?_
   · refine Eq.trans ?_ lm1
     exact TypeExpr.predAtomList_length _ _
-  · rw [← List.forall_iff_forall_mem] at lm2 ⊢
-    apply TypeExpr.IsWellFormed.pred_atom_of_list
+  · apply TypeExpr.IsWellFormed.pred_atom_of_list
     exact lm2
 
 theorem pred_atom_reduceToTypeVec (h: IsWellFormedArgList opVec opIdx args) (req: args.Forall (TypeExpr.ForallAtom (· ≠ Fin2.fz))) (atomVec: TypeVec.{u} atomLen) (α: Type u)
   : ((h.pred_atom req).reduceToTypeVec atomVec) = h.reduceToTypeVec (atomVec ::: α) := by
   dsimp [reduceToTypeVec]
   rw [cast_eq_iff_heq, heq_cast_iff_heq]
-  refine TypeExpr.IsWellFormed.pred_atom_reduceToTypeVec _ _ _ ?_ _
-  rewrite [isWellFormedArgList_iff] at h
-  exact h.right
+  exact TypeExpr.IsWellFormed.pred_atom_reduceToTypeVec _ _ _ _ _
 
 theorem pred_atom_reduceToType (h: IsWellFormedArgList opVec opIdx args) (req: args.Forall (TypeExpr.ForallAtom (· ≠ Fin2.fz))) (atomVec: TypeVec.{u} atomLen) (α: Type u)
   : (h.pred_atom req).reduceToType atomVec = h.reduceToType (atomVec ::: α) := by
@@ -593,6 +820,35 @@ theorem pred_atom_reduceToType (h: IsWellFormedArgList opVec opIdx args) (req: a
   exact pred_atom_reduceToTypeVec h req atomVec α
 
 end PredSection
+
+section TailOpSection
+
+variable {opVec: TypeOpVec.{u} (opLen+1)} {opIdx: Fin2 (opLen+1)} {args: List (TypeExpr atomLen (opLen+1))}
+
+theorem tailOp_typeOp (h: IsWellFormedArgList opVec opIdx args) (req1: opIdx ≠ Fin2.fz) (req2: args.Forall (TypeExpr.ForallTypeOp (· ≠ Fin2.fz)))
+  : IsWellFormedArgList opVec.tailOp (opIdx.pred req1) (TypeExpr.predTypeOpList args req2) := by
+  rcases h with ⟨lm1, lm2⟩
+  refine .mk ?_ ?_
+  · simp
+    refine Eq.trans ?_ lm1
+    exact TypeExpr.predTypeOpList_length _ _
+  · apply TypeExpr.IsWellFormed.tailOp_typeOp_of_list
+    exact lm2
+
+variable (h: IsWellFormedArgList opVec opIdx args) (req1: opIdx ≠ Fin2.fz) (req2: args.Forall (TypeExpr.ForallTypeOp (· ≠ Fin2.fz))) (atomVec: TypeVec.{u} atomLen)
+
+theorem tailOp_typeOp_reduceToType : (h.tailOp_typeOp req1 req2).reduceToType atomVec = h.reduceToType atomVec := by
+  dsimp [reduceToType]
+  refine congr_heq ?_ ?_
+  · rw [TypeOpVec.pred_tailOp_nth opVec opIdx req1]
+  · dsimp [reduceToTypeVec]
+    simp
+    apply TypeExpr.IsWellFormed.tailOp_typeOp_reduceToTypeVec
+
+
+end TailOpSection
+
+
 
 end IsWellFormedArgList
 
@@ -620,6 +876,11 @@ def predAtom (args: WellFormedArgList (atomLen+1) opVec opIdx) (req: args.args.F
   args := TypeExpr.predAtomList args.args req
   valid := args.valid.pred_atom _
 
+def tailOpTypeOp {opVec: TypeOpVec.{u} (opLen+1)} {opIdx: Fin2 (opLen+1)} (wfArgs: WellFormedArgList atomLen opVec opIdx)
+                 (req1: opIdx ≠ Fin2.fz) (req2: wfArgs.args.Forall (TypeExpr.ForallTypeOp (· ≠ Fin2.fz))) : WellFormedArgList atomLen opVec.tailOp (opIdx.pred req1) where
+  args := TypeExpr.predTypeOpList wfArgs.args req2
+  valid := wfArgs.valid.tailOp_typeOp _ _
+
 end WellFormedArgList
 
 
@@ -643,6 +904,19 @@ def appendAtom (α: Type u) (instMap: InstanceMap opVec atomVec) : InstanceMap o
       instMap.get? opIdx (wfArgs.predAtom h1) |> cast (by apply congrArg _; exact IsWellFormedArgList.pred_atom_reduceToType wfArgs.valid h1 atomVec α)
     else
       .none
+
+open scoped Fin2 in
+def consOp (tyop: TypeOp) (instMap: InstanceMap opVec atomVec) : InstanceMap (opVec.consOp tyop) atomVec where
+  get? opIdx wfArgs :=
+    match opIdx with
+    | Fin2.fz => .none
+    | Fin2.fs opIdx =>
+      if h1: wfArgs.args.Forall (TypeExpr.ForallTypeOp (· ≠ Fin2.fz)) then
+        instMap.get? opIdx (wfArgs.tailOpTypeOp (by simp) h1)
+        |> cast (by apply congrArg _; exact IsWellFormedArgList.tailOp_typeOp_reduceToType wfArgs.valid (by simp) h1 atomVec)
+      else
+        .none
+
 
 end InstanceMap
 
@@ -668,7 +942,7 @@ def empty : TypeContext.{u} where
   atomLength := 0
   atomVec := fun x => x.toFin.elim0
   opLength := 0
-  opVec := fun x => x.toFin.elim0
+  opVec := .nil
   instanceMap := .empty
 
 def appendAtom (α: Type u) (tctx: TypeContext.{u}) : TypeContext.{u} where
@@ -678,6 +952,12 @@ def appendAtom (α: Type u) (tctx: TypeContext.{u}) : TypeContext.{u} where
   opVec := tctx.opVec
   instanceMap := tctx.instanceMap.appendAtom α
 
+def consOp (tyop: TypeOp) (tctx: TypeContext.{u}) : TypeContext.{u} where
+  atomLength := tctx.atomLength
+  atomVec := tctx.atomVec
+  opLength := tctx.opLength+1
+  opVec := tctx.opVec.consOp tyop
+  instanceMap := tctx.instanceMap.consOp tyop
 
 end TypeContext
 
