@@ -55,7 +55,6 @@ def eraseIdx {n: ℕ} (tyv: TypeVec n) (idx: Fin2 n) : TypeVec (n-1) :=
   | n+2, Fin2.fs idx => (eraseIdx tyv.drop idx) ::: (tyv.last)
 
 
-
 end TypeVec
 
 end
