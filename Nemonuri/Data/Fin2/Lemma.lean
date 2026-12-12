@@ -26,7 +26,7 @@ protected theorem ext_toNat {n: ℕ} {x1 x2: Fin2 n} (req: x1.toNat = x2.toNat) 
   · simp
     exact Fin2.ext_toNat req
 
-scoped instance {n: ℕ} : DecidableEq (Fin2 n) := fun x1 x2 => decidable_of_iff' (x1.toNat = x2.toNat) (Fin2.ext_toNat_iff)
+--scoped instance {n: ℕ} : DecidableEq (Fin2 n) := fun x1 x2 => decidable_of_iff' (x1.toNat = x2.toNat) (Fin2.ext_toNat_iff)
 
 theorem not_fz_heq_fs (n1 n2: ℕ) (req: n1 = n2) (idx: Fin2 n2) : ¬((Fin2.fz : Fin2 (n1+1)) ≍ idx.fs) := by
   subst req
@@ -40,6 +40,25 @@ def pred {n: ℕ} (x: Fin2 (n+1)) (req: x ≠ Fin2.fz) : Fin2 n :=
   match x with
   | Fin2.fs idx => idx
 
+
+def areEq {n: ℕ} (x1 x2: Fin2 n) : Bool :=
+  match x1, x2 with
+  | Fin2.fz, Fin2.fz => .true
+  | Fin2.fs x1, Fin2.fs x2 => areEq x1 x2
+  | _, _ => .false
+
+theorem areEq_eq_true_iff_eq {n: ℕ} (x1 x2: Fin2 n) : ((areEq x1 x2) = .true) ↔ (x1 = x2) := by
+  rcases x1 <;> rcases x2 <;> (simp [areEq])
+  exact areEq_eq_true_iff_eq _ _
+
+instance {n: ℕ} : DecidableEq (Fin2 n) := fun x1 x2 => decidable_of_decidable_of_iff (areEq_eq_true_iff_eq x1 x2)
+
+def toHash {n: ℕ} : Fin2 n → UInt64
+  | Fin2.fz => 0
+  | Fin2.fs idx => idx.toHash + 1
+
+instance {n: ℕ} : Hashable (Fin2 n) where
+  hash := toHash
 
 end Fin2
 

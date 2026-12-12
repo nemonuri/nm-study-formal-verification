@@ -883,27 +883,92 @@ def tailOpTypeOp {opVec: TypeOpVec.{u} (opLen+1)} {opIdx: Fin2 (opLen+1)} (wfArg
 
 end WellFormedArgList
 
+structure InstanceMap.Indicator {opLen: ℕ} (opVec: TypeOpVec.{u} opLen) {atomLen: ℕ} (atomVec: TypeVec atomLen) where
+  isSome (opIdx: Fin2 opLen) (args: WellFormedArgList atomLen opVec opIdx) : Bool
 
-structure InstanceMap {opLen: ℕ} (opVec: TypeOpVec.{u} opLen) {atomLen: ℕ} (atomVec: TypeVec atomLen) where
+open InstanceMap in
+structure InstanceMap {opLen: ℕ} (opVec: TypeOpVec.{u} opLen) {atomLen: ℕ} (atomVec: TypeVec atomLen) (indi: Indicator opVec atomVec) where
   get? (opIdx: Fin2 opLen) (args: WellFormedArgList atomLen opVec opIdx) : Option (args.valid.reduceToType atomVec)
+  valid (opIdx: Fin2 opLen) (args: WellFormedArgList atomLen opVec opIdx) : (indi.isSome opIdx args = (get? opIdx args).isSome)
 
 namespace InstanceMap
 
 variable {atomLen: ℕ} {atomVec: TypeVec atomLen} {opLen: ℕ} {opVec: TypeOpVec.{u} opLen}
 
-open Fin2 in
-def update (opIdx: Fin2 opLen) (args: WellFormedArgList atomLen opVec opIdx) (inst: args.valid.reduceToType atomVec) (instMap: InstanceMap opVec atomVec) : InstanceMap opVec atomVec :=
-  ⟨fun x => if h1: x = opIdx then (Function.update (instMap.get? opIdx) args (.some inst) |> cast (by subst h1; rfl)) else instMap.get? x⟩
+namespace Indicator
 
-def empty : InstanceMap opVec atomVec := ⟨fun _ _ => .none⟩
+def empty : Indicator opVec atomVec where
+  isSome _ _ := .false
 
 open scoped Fin2 in
-def appendAtom (α: Type u) (instMap: InstanceMap opVec atomVec) : InstanceMap opVec (atomVec ::: α) where
+def update (opIdx: Fin2 opLen) (args: WellFormedArgList atomLen opVec opIdx) (indi: Indicator opVec atomVec) : Indicator opVec atomVec where
+  isSome x1 :=
+    if h1: x1 = opIdx then
+      (Function.update (indi.isSome opIdx) args .true) |> cast (by subst h1; rfl)
+    else
+      indi.isSome x1
+
+open scoped Fin2 in
+def appendAtom (α: Type u) (indi: Indicator opVec atomVec) : Indicator opVec (atomVec ::: α) where
+  isSome opIdx wfArgs :=
+    if h1: wfArgs.args.Forall (TypeExpr.ForallAtom (· ≠ Fin2.fz)) then
+      (indi.isSome opIdx (wfArgs.predAtom h1))
+    else
+      .false
+
+end Indicator
+
+
+def empty : InstanceMap opVec atomVec .empty where
+  get? _ _ := .none
+  valid _ _ := by dsimp [Indicator.empty]
+
+
+open Fin2 in
+def update (opIdx: Fin2 opLen) (args: WellFormedArgList atomLen opVec opIdx) (inst: args.valid.reduceToType atomVec) {indi: Indicator opVec atomVec} (instMap: InstanceMap opVec atomVec indi)
+  : InstanceMap opVec atomVec (indi.update opIdx args) where
+  get? x := if h1: x = opIdx then (Function.update (instMap.get? opIdx) args (.some inst) |> cast (by subst h1; rfl)) else instMap.get? x
+  valid x wfArgs := by
+    dsimp [Indicator.update]
+    have lm2 := instMap.valid x
+    split
+    · rename_i lm1
+      subst lm1
+      simp
+      dsimp [Function.update]
+      split
+      · rename_i lm1
+        subst lm1
+        simp
+      · exact lm2 wfArgs
+    · exact lm2 wfArgs
+
+
+open scoped Fin2 in
+def appendAtom (α: Type u) {indi: Indicator opVec atomVec} (instMap: InstanceMap opVec atomVec indi) : InstanceMap opVec (atomVec ::: α) (indi.appendAtom α) where
   get? opIdx wfArgs :=
     if h1: wfArgs.args.Forall (TypeExpr.ForallAtom (· ≠ Fin2.fz)) then
       instMap.get? opIdx (wfArgs.predAtom h1) |> cast (by apply congrArg _; exact IsWellFormedArgList.pred_atom_reduceToType wfArgs.valid h1 atomVec α)
     else
       .none
+  valid opIdx wfArgs := by
+    dsimp [Indicator.appendAtom]
+    split
+    · rename_i lm1
+      have lm2 := wfArgs.valid.pred_atom_reduceToType lm1 atomVec α
+      rw [instMap.valid opIdx (wfArgs.predAtom lm1)]
+      refine congr_heq ?_ ?_
+      · refine Function.hfunext ?_ ?_
+        · rw [← lm2]; rfl
+        · intro x1 x2 lm3
+          revert x2
+          rw [← lm2]
+          revert x1
+          dsimp [WellFormedArgList.predAtom]
+          simp
+      · simp
+    · simp
+
 
 open scoped Fin2 in
 def consOp (tyop: TypeOp) (instMap: InstanceMap opVec atomVec) : InstanceMap (opVec.consOp tyop) atomVec where

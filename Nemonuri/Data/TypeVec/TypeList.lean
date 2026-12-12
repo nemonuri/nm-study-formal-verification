@@ -54,6 +54,26 @@ def eraseIdx {n: ℕ} (tyv: TypeVec n) (idx: Fin2 n) : TypeVec (n-1) :=
   | 1, Fin2.fs idx => idx.toFin.elim0  --(eraseIdx tyv.drop idx) ::: (tyv.last)
   | n+2, Fin2.fs idx => (eraseIdx tyv.drop idx) ::: (tyv.last)
 
+def nil : TypeVec 0 := fun idx => idx.toFin.elim0
+
+def getLast {n: ℕ} (tyv: TypeVec.{u} n) (idx: Fin2 n) : Type u := tyv idx.rev
+
+@[typevec]
+theorem append_eq_iff {n: ℕ} (tyv1 tyv2: TypeVec.{u} n) (ty1 ty2: Type u)
+  : ((tyv1 ::: ty1) = (tyv2 ::: ty2)) ↔ ((ty1 = ty2) ∧ (tyv1 = tyv2)) := by
+  constructor
+  · intro lm1
+    replace lm1 := funext_iff.mp lm1
+    refine ⟨?_, ?_⟩
+    · specialize lm1 Fin2.fz
+      simpa [typevec] using lm1
+    · apply funext
+      intro idx
+      specialize lm1 idx.fs
+      simpa [typevec] using lm1
+  · rintro ⟨lm1, lm2⟩
+    subst lm1 lm2
+    rfl
 
 end TypeVec
 
