@@ -1,0 +1,285 @@
+module
+
+public import Mathlib.Logic.Relator
+
+
+@[expose] public section
+
+set_option autoImplicit false
+
+
+namespace Nemonuri
+
+universe u
+
+structure Sharer (α β: Type*) where
+  shareLeft?: α → Option β
+  shareRight?: β → Option α
+
+namespace Sharer
+
+variable {α β: Type*}
+
+def defaultAreShare [DecidableEq α] [DecidableEq β] (sh: Sharer α β) (a: α) (b: β) : Bool :=
+  match sh.shareLeft? a, sh.shareRight? b with
+  | .some b2, .some a2 => (decide (a = a2)) && (decide (b = b2))
+  | _, _ => .false
+
+end Sharer
+
+
+structure InterleaverStruct (α β: Type*) extends toSharer: Sharer α β where
+  areShare: α → β → Bool
+
+structure IsInterleaver {α β: Type*} (s: InterleaverStruct α β) : Prop where
+  shareLeft?_areShare (a: α) (b: β) : (s.shareLeft? a = .some b) ↔ (s.areShare a b = .true)
+  shareRight?_areShare (a: α) (b: β) : (s.shareRight? b = .some a) ↔ (s.areShare a b = .true)
+
+namespace IsInterleaver
+
+variable {α β: Type*} {s: InterleaverStruct α β}
+
+theorem areShare_leftUnique (h: IsInterleaver s) : Relator.LeftUnique (s.areShare · · = .true) := by
+  dsimp [Relator.LeftUnique]
+  intro a1 a2 b lm1 lm2
+  rewrite [← h.shareRight?_areShare] at lm1 lm2
+  simp [lm2] at lm1
+  exact lm1.symm
+
+theorem areShare_rightUnique (h: IsInterleaver s) : Relator.RightUnique (s.areShare · · = .true) := by
+  dsimp [Relator.RightUnique]
+  intro a b1 b2 lm1 lm2
+  rewrite [← h.shareLeft?_areShare] at lm1 lm2
+  simp [lm2] at lm1
+  exact lm1.symm
+
+
+theorem areShare_biUnique (h: IsInterleaver s) : Relator.BiUnique (s.areShare · · = .true) := by
+  dsimp [Relator.BiUnique]
+  exact ⟨h.areShare_leftUnique, h.areShare_rightUnique⟩
+
+theorem shareLeft?_eq_some_iff_shareRight?_eq_some (h: IsInterleaver s) {a: α} {b: β} : (s.shareLeft? a = .some b) ↔ (s.shareRight? b = .some a) := by
+  rw [h.shareLeft?_areShare a b, h.shareRight?_areShare a b]
+
+
+open Classical in
+theorem areShare_eq_defaultAreShare (h: IsInterleaver s) : s.areShare = s.defaultAreShare := by
+  simp [funext_iff]
+  intro a b
+  rw [Bool.eq_iff_iff]
+  dsimp [Sharer.defaultAreShare]
+  rcases lm1: s.shareLeft? a with _ | ⟨b2⟩
+  · simp
+    have lm2 := h.shareLeft?_areShare a b
+    simpa [lm1] using lm2
+  · rcases lm2: s.shareRight? b with _ | ⟨a2⟩
+    · simp
+      have lm3 := h.shareRight?_areShare a b
+      simpa [lm2] using lm3
+    · simp
+      rewrite [h.shareLeft?_areShare _ _] at lm1
+      rewrite [h.shareRight?_areShare _ _] at lm2
+      constructor
+      · intro lm3
+        refine ⟨?_, ?_⟩
+        · exact h.areShare_leftUnique lm3 lm2
+        · exact h.areShare_rightUnique lm3 lm1
+      · rintro ⟨lm3, lm4⟩
+        subst lm3 lm4
+        exact lm1
+
+
+theorem areShare_eq_false_of_shareRight?_eq_none (h: IsInterleaver s) (a: α) {b: β} (req: s.shareRight? b = .none) : s.areShare a b = .false := by
+  have lm1 := h.shareRight?_areShare a b
+  simpa [req] using lm1
+
+theorem areShare_eq_false_of_shareLeft?_eq_none (h: IsInterleaver s) {a: α} (b: β) (req: s.shareLeft? a = .none) : s.areShare a b = .false := by
+  have lm1 := h.shareLeft?_areShare a b
+  simpa [req] using lm1
+
+end IsInterleaver
+
+structure Interleaver (α β: Type*) extends toStruct: InterleaverStruct α β where
+  valid: IsInterleaver toStruct
+
+namespace Interleaver
+
+variable {α β: Type*}
+
+@[ext]
+protected theorem ext {α β: Type*} {il1 il2: Interleaver α β} (req: ∀a b, il1.areShare a b = il2.areShare a b) : il1 = il2 := by
+  rcases il1 with ⟨⟨⟨sl1, sr1⟩, rel1⟩, lm1⟩
+  rcases il2 with ⟨⟨⟨sl2, sr2⟩, rel2⟩, lm2⟩
+  simp at ⊢ req
+  refine ⟨⟨?_, ?_⟩, ?_⟩
+  · apply funext
+    intro a
+    specialize req a
+    conv at req => ext; rewrite [Bool.eq_iff_iff, ← lm1.shareLeft?_areShare a _, ← lm2.shareLeft?_areShare a _]; simp
+    rcases lm3: sl1 a with _ | ⟨b⟩
+    · simp [lm3, ← Option.eq_none_iff_forall_ne_some] at req
+      exact req.symm
+    · specialize req b
+      exact (req.mp lm3).symm
+  · apply funext
+    intro b
+    replace req a := req a b
+    conv at req => ext; rewrite [Bool.eq_iff_iff, ← lm1.shareRight?_areShare _ b, ← lm2.shareRight?_areShare _ b]; simp
+    rcases lm3: sr1 b with _ | ⟨a⟩
+    · simp [lm3, ← Option.eq_none_iff_forall_ne_some] at req
+      exact req.symm
+    · specialize req a
+      exact (req.mp lm3).symm
+  · simpa [funext_iff] using req
+
+
+def share? (il: Interleaver α β) (x: Option α) : Option β := x.bind il.shareLeft?
+
+
+theorem share?_injective : Function.Injective (share?: Interleaver α β → _) := by
+  intro il1 il2 lm1
+  apply Interleaver.ext
+  intro a b
+  rewrite [funext_iff] at lm1
+  rewrite [Bool.eq_iff_iff, ← il1.valid.shareLeft?_areShare a b, ← il2.valid.shareLeft?_areShare a b]
+  specialize lm1 (.some a)
+  simp [share?] at lm1
+  rw [lm1]
+
+
+protected def id [DecidableEq α] : Interleaver α α where
+  areShare x1 x2 := decide (x1 = x2)
+  shareLeft? x := .some x
+  shareRight? x := .some x
+  valid := by
+    refine .mk ?_ ?_
+    · simp
+    · simp [Eq.comm]
+
+protected def symm (il: Interleaver α β) : Interleaver β α where
+  areShare := flip il.areShare
+  shareLeft? := il.shareRight?
+  shareRight? := il.shareLeft?
+  valid := by
+    refine .mk ?_ ?_
+    · intro a b
+      simp [flip]
+      exact il.valid.shareRight?_areShare b a
+    · intro a b
+      simp [flip]
+      exact il.valid.shareLeft?_areShare b a
+
+
+protected def comp [DecidableEq β] {γ: Type*} (il1: Interleaver α β) (il2: Interleaver β γ) : Interleaver α γ where
+  areShare a c :=
+    match il1.shareLeft? a, il2.shareRight? c with
+    | .some b1, .some b2 => decide (b1 = b2)
+    | _,  _ => false
+  shareLeft? a := il1.shareLeft? a |> il2.share?
+  shareRight? c := il2.shareRight? c |> il1.symm.share?
+  valid := by
+    refine .mk ?_ ?_
+    · intro a c
+      simp
+      rcases lm1: il1.shareLeft? a with _ | ⟨b1⟩
+      · simp [share?]
+      · rcases lm2: il2.shareRight? c with _ | ⟨b2⟩
+        · simp [share?]
+          have lm3 b := @il2.valid.shareLeft?_eq_some_iff_shareRight?_eq_some _ _ _ b c
+          simp [lm2] at lm3
+          exact lm3 b1
+        · simp [share?]
+          rewrite [← il2.valid.shareLeft?_eq_some_iff_shareRight?_eq_some] at lm2
+          simp only [il2.valid.shareLeft?_areShare] at lm2 ⊢
+          constructor
+          · intro lm3
+            exact il2.valid.areShare_leftUnique lm3 lm2
+          · intro lm3
+            subst lm3
+            exact lm2
+    · simp [share?, Interleaver.symm]
+      intro a c
+      rcases lm1: il2.shareRight? c with _ | ⟨b1⟩
+      · simp
+      · simp
+        rcases lm2: il1.shareLeft? a with _ | ⟨b2⟩
+        · simp
+          rw [← il1.valid.shareLeft?_eq_some_iff_shareRight?_eq_some]
+          simp [lm2]
+        · simp
+          rw [← il1.valid.shareLeft?_eq_some_iff_shareRight?_eq_some]
+          simp [lm2]
+
+theorem id_comp [DecidableEq α] (il: Interleaver α β) : Interleaver.id.comp il = il := by
+  apply Interleaver.ext
+  intro a b
+  dsimp [Interleaver.comp, Interleaver.id]
+  rcases lm2: il.shareRight? b with _ | ⟨a2⟩
+  · simp
+    exact il.valid.areShare_eq_false_of_shareRight?_eq_none a lm2
+  · simp
+    rw [Bool.eq_iff_iff]
+    simp
+    rw [← il.valid.shareRight?_areShare]
+    simp [lm2]
+    exact Eq.comm
+
+theorem comp_id [DecidableEq β] (il: Interleaver α β) : il.comp Interleaver.id = il := by
+  apply Interleaver.ext
+  intro a b
+  dsimp [Interleaver.comp, Interleaver.id]
+  rcases lm1: il.shareLeft? a with _ | ⟨b2⟩
+  · simp
+    exact il.valid.areShare_eq_false_of_shareLeft?_eq_none b lm1
+  · simp
+    rw [Bool.eq_iff_iff]
+    simp
+    rw [← il.valid.shareLeft?_areShare]
+    simp [lm1]
+
+theorem assoc {T1 T2 T3 T4: Type*} [DecidableEq T2] [DecidableEq T3] (il1: Interleaver T1 T2) (il2: Interleaver T2 T3) (il3: Interleaver T3 T4)
+  : (il1.comp il2).comp il3 = il1.comp (il2.comp il3) := by
+  symm
+  apply Interleaver.ext
+  intro t1 t4
+  dsimp [Interleaver.comp]
+  rcases lm1: il1.shareLeft? t1 with _ | ⟨t2⟩
+  · simp [share?]
+  · rcases lm2: il3.shareRight? t4 with _ | ⟨t3⟩
+    · simp [share?]
+    · dsimp [share?, Interleaver.symm]
+      rcases lm3: il2.shareLeft? t2 with _ | ⟨t3_2⟩
+      · simp
+        rcases lm4: il2.shareRight? t3 with _ | ⟨t2_2⟩
+        · simp only
+        · simp
+          intro lm5
+          subst lm5
+          rewrite [← il2.valid.shareLeft?_eq_some_iff_shareRight?_eq_some] at lm4
+          simp [lm4] at lm3
+      · rewrite [il2.valid.shareLeft?_eq_some_iff_shareRight?_eq_some] at lm3
+        simp
+        rw [Bool.eq_iff_iff]
+        simp
+        rcases lm4: il2.shareRight? t3 with _ | ⟨t2_2⟩
+        · simp
+          intro lm5
+          subst lm5
+          simp [lm4] at lm3
+        · simp
+          rewrite [il2.valid.shareRight?_areShare] at lm3 lm4
+          constructor
+          · intro lm5
+            subst lm5
+            exact il2.valid.areShare_rightUnique lm3 lm4
+          · intro lm5
+            subst lm5
+            exact il2.valid.areShare_leftUnique lm3 lm4
+
+
+end Interleaver
+
+
+end Nemonuri
+
+end
