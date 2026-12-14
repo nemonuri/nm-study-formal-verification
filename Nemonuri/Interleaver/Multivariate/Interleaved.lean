@@ -33,12 +33,36 @@ protected theorem refl (box: Box cats) : mvil.BoxRelGen box box := by
 
 variable {box1 box2: Box cats}
 
-/-
+
 protected theorem symm (h: BoxRelGen mvil box1 box2) : mvil.BoxRelGen box2 box1 := by
   rcases h with ⟨idx1, idx2, x1, x2, lm1, lm2, lm3⟩
--/
+  refine .rel idx2 idx1 x2 x1 ?_ lm3 lm2
+  · rw [← mvil.get_symm idx1 idx2]
+    dsimp [Interleaver.symm, flip]
+    exact lm1
 
---
+
+protected theorem trans {box3: Box cats} (h1: BoxRelGen mvil box1 box2) (h2: BoxRelGen mvil box2 box3) : BoxRelGen mvil box1 box3 := by
+  cases box1 using Box.recOfDepthOn
+  cases box2 using Box.recOfDepthOn
+  cases box3 using Box.recOfDepthOn
+  rename_i idx1 x1 idx2 x2 idx3 x3
+  rcases h1 with ⟨_,_,_,_,lm1_1,lm2,lm3⟩
+  rewrite [Box.ofDepth_eq_iff] at lm2 lm3
+  rcases lm2 with ⟨lm2_1, lm2_2⟩
+  rcases lm3 with ⟨lm3_1, lm3_2⟩
+  subst lm2_1 lm3_1
+  simp only [heq_eq_eq] at lm2_2 lm3_2
+  subst lm2_2 lm3_2
+  rcases h2 with ⟨_,_,_,_,lm1_2,lm2,lm3⟩
+  rewrite [Box.ofDepth_eq_iff] at lm2 lm3
+  rcases lm2 with ⟨lm2_1, lm2_2⟩
+  rcases lm3 with ⟨lm3_1, lm3_2⟩
+  subst lm2_1 lm3_1
+  simp only [heq_eq_eq] at lm2_2 lm3_2
+  subst lm2_2 lm3_2
+  refine .rel idx1 idx3 x1 x3 ?_ rfl rfl
+  exact mvil.get_trans_areShare_eq_true idx1 idx2 idx3 x1 x2 x3 lm1_1 lm1_2
 
 
 

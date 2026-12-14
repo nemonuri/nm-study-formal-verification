@@ -60,6 +60,17 @@ def toHash {n: ℕ} : Fin2 n → UInt64
 instance {n: ℕ} : Hashable (Fin2 n) where
   hash := toHash
 
+
+instance : Subsingleton (Fin2 1) where
+  allEq a b := by
+    rcases a with _ | ⟨a⟩
+    <;> rcases b with _ | ⟨b⟩
+    · rfl
+    · exact b.toFin.elim0
+    · exact a.toFin.elim0
+    · exact a.toFin.elim0
+
+
 end Fin2
 
 end

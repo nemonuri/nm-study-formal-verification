@@ -142,45 +142,20 @@ def recOfDepthOn.{um} {cats: List (Interleaver.Cat.{u})}
   recOfDepth ofDepth t
 
 
-
-/-
-def FixedCat {cats: List (Interleaver.Cat.{u})} (box: Box cats) : Interleaver.Cat := cats.get2 (box.fixedHeight.rev)
-
-@[defeq]
-theorem fixedCat_def {cats: List (Interleaver.Cat.{u})} (box: Box cats) : box.FixedCat = cats.get2 (box.fixedHeight.rev) := rfl
-
-theorem fixedCat_eq_fixedDepth {cats: List (Interleaver.Cat.{u})} (box: Box cats) : box.FixedCat = cats.get2 (box.fixedDepth) := by
-  dsimp [fixedCat_def]
-  apply congrArg _
-  exact box.fixedHeight_rev_eq_fixedDepth
-
-theorem fix_fixedCat_eq_head {cat: Interleaver.Cat} {x: cat} {cats: List (Interleaver.Cat)} : (fix cat x cats).FixedCat = cat := by
-  rw [fixedCat_eq_fixedDepth]
-  dsimp [fixedDepth]
-
-theorem intro_fixedCat_eq {cat: Interleaver.Cat} {cats: List (Interleaver.Cat)} (box: Box cats) : (intro cat cats box).FixedCat = box.FixedCat := by
-  dsimp [fixedCat_def, fixedHeight]
-  simp
--/
-
-/-
-def getFixed {cats: List (Interleaver.Cat.{u})} (box: Box cats) : box.FixedCat :=
-  match box with
-  | .fix cat x cats => x |> cast (congrArg _ fix_fixedCat_eq_head.symm)
-  | .intro cat cats box => box.getFixed |> cast (congrArg _ box.intro_fixedCat_eq.symm)
-
-#print getFixed._f
--/
-
-/-
-
--/
-
---def getFixed {cats: List (Interleaver.Cat.{u})} (box: Box cats) : cats.get2
-
---def FixedCat {cats: List (Interleaver.Cat.{u})} (box: Box cats) (idx: Fin2 cats.length) : Interleaver.Cat := cats.get2 idx
-
-
+theorem ofDepth_eq_iff {cats: List (Interleaver.Cat.{u})} {idx1 idx2: Fin2 cats.length} {x1: cats.get2 idx1} {x2: cats.get2 idx2}
+  : (ofDepth cats idx1 x1 = ofDepth cats idx2 x2) ↔ (idx1 = idx2 ∧ x1 ≍ x2) := by
+  conv => lhs; rw [Box.ext_iff]; simp [ofDepth_fixedDepth]
+  simp only [and_congr_right_iff]
+  intro lm1
+  subst lm1
+  constructor
+  · intro lm1
+    replace lm1 := (ofDepth_getFixed cats idx1 x1).symm.trans lm1
+    exact lm1.trans (ofDepth_getFixed cats idx1 x2)
+  · intro lm1
+    simp only [heq_eq_eq] at lm1
+    subst lm1
+    rfl
 
 
 end Box

@@ -277,6 +277,72 @@ theorem assoc {T1 T2 T3 T4: Type*} [DecidableEq T2] [DecidableEq T3] (il1: Inter
             exact il2.valid.areShare_leftUnique lm3 lm4
 
 
+theorem id_symm [DecidableEq α] : (Interleaver.id: Interleaver α α).symm = Interleaver.id := by
+  apply Interleaver.ext
+  intro x1 x2
+  dsimp [Interleaver.symm, Interleaver.id, flip]
+  simp
+  exact Eq.comm
+
+theorem comp_symm [DecidableEq β] {γ: Type*} (il1: Interleaver α β) (il2: Interleaver β γ) : (il1.comp il2).symm = (il2.symm.comp il1.symm) := by
+  apply Interleaver.ext
+  intro c a
+  dsimp [Interleaver.symm, flip, Interleaver.comp]
+  rcases lm1: il1.shareLeft? a with _ | ⟨b1⟩
+  · simp
+  · rcases lm2: il2.shareRight? c with _ | ⟨b2⟩
+    · simp
+    · simp
+      exact Eq.comm
+
+theorem symm_symm (il: Interleaver α β) : il.symm.symm = il := by
+  apply Interleaver.ext
+  intro _ _
+  dsimp [Interleaver.symm]
+  simp only [flip_flip]
+
+
+theorem id_areShare_eq_true_iff_eq [DecidableEq α] {x1 x2: α} : ((Interleaver.id: Interleaver α α).areShare x1 x2 = .true) ↔ (x1 = x2) := by
+  dsimp [Interleaver.id]
+  simp
+
+@[defeq]
+theorem symm_areShare_eq_areShare (il: Interleaver α β) (x1: α) (x2: β) : il.symm.areShare x2 x1 = il.areShare x1 x2 := by
+  dsimp [Interleaver.symm, flip]
+
+
+theorem comp_areShare_eq_true_iff_exists [DecidableEq β] {γ: Type*} (il1: Interleaver α β) (il2: Interleaver β γ) (a: α) (c: γ)
+  : ((il1.comp il2).areShare a c = .true) ↔ ∃(b: β), ((il1.areShare a b && il2.areShare b c) = .true) := by
+  dsimp [Interleaver.comp]
+  rcases lm1: il1.shareLeft? a with _ | ⟨b1⟩
+  · simp
+    intro b lm2
+    have lm3 := il1.valid.areShare_eq_false_of_shareLeft?_eq_none b lm1
+    simp [lm3] at lm2
+  · rcases lm2: il2.shareRight? c with _ | ⟨b2⟩
+    · simp
+      intro b lm3
+      exact il2.valid.areShare_eq_false_of_shareRight?_eq_none b lm2
+    · simp
+      constructor
+      · intro lm3
+        subst lm3
+        exists b1
+        refine ⟨?_, ?_⟩
+        · simpa [il1.valid.shareLeft?_areShare] using lm1
+        · simpa [il2.valid.shareRight?_areShare] using lm2
+      · rintro ⟨b3, lm3, lm4⟩
+        rewrite [il1.valid.shareLeft?_areShare] at lm1
+        rewrite [il2.valid.shareRight?_areShare] at lm2
+        have lm5 := il1.valid.areShare_rightUnique lm1 lm3
+        subst lm5
+        have lm5 := il2.valid.areShare_leftUnique lm2 lm4
+        subst lm5
+        rfl
+
+
+
+
 end Interleaver
 
 
