@@ -33,6 +33,15 @@ instance : Category Cat.{u} where
   assoc il1 il2 il3 := il1.assoc il2 il3
 
 
+theorem carrier_injective : Function.Injective (Cat.carrier.{u}) := by
+  rintro ⟨c1, inst1⟩ ⟨c2, inst2⟩
+  simp
+  intro lm1
+  subst lm1
+  simp
+  exact Subsingleton.elim _ _
+
+
 
 end Cat
 
