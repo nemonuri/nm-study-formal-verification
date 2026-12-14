@@ -42,6 +42,9 @@ theorem carrier_injective : Function.Injective (Cat.carrier.{u}) := by
   exact Subsingleton.elim _ _
 
 
+instance : CoeSort (Cat.{u}) (Type u) where
+  coe x := x.carrier
+
 
 end Cat
 
