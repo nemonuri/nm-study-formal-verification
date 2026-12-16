@@ -340,8 +340,41 @@ theorem comp_areShare_eq_true_iff_exists [DecidableEq β] {γ: Type*} (il1: Inte
         subst lm5
         rfl
 
-
-
+/-
+theorem symm_comp_self_comp [DecidableEq α] [DecidableEq β] {γ: Type*} (il1: Interleaver α β) (il2: Interleaver β γ) : (il1.symm.comp il1).comp il2 = il2 := by
+  apply Interleaver.ext
+  intro b c
+  rw [Bool.eq_iff_iff]
+  simp [comp_areShare_eq_true_iff_exists]
+  dsimp [symm_areShare_eq_areShare]
+  constructor
+  · rintro ⟨b1, ⟨a1, lm1, lm2⟩, lm3⟩
+    have lm4 := il1.valid.areShare_rightUnique lm1 lm2
+    subst lm4
+    exact lm3
+  · intro lm1
+    exists b
+    refine ⟨?_, lm1⟩
+    simp
+-/
+    --exists a
+    --simp
+/-
+  dsimp [Interleaver.id]
+  rw [Bool.eq_iff_iff]
+  simp
+  rw [comp_areShare_eq_true_iff_exists]
+  dsimp [symm_areShare_eq_areShare]
+  simp
+-/
+/-
+  constructor
+  · rintro ⟨a, lm1, lm2⟩
+    exact il.valid.areShare_rightUnique lm1 lm2
+  · intro lm1
+    subst lm1
+    simp
+-/
 
 end Interleaver
 

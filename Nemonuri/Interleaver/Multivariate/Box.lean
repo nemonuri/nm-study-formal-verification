@@ -158,6 +158,104 @@ theorem ofDepth_eq_iff {cats: List (Interleaver.Cat.{u})} {idx1 idx2: Fin2 cats.
     rfl
 
 
+variable {cats: List (Interleaver.Cat.{u})} in
+def depths (mvil: MvInterleaver cats) (box: Box cats) : List (Fin2 cats.length) :=
+  match cats with
+  | [] => nomatch box
+  | hCat::tCats => loop mvil box Fin2.last []
+  where
+    loop {hCat: Interleaver.Cat} {tCats: List (Interleaver.Cat.{u})} (mvil: MvInterleaver (hCat::tCats)) (box: Box (hCat::tCats)) (idx: Fin2 (tCats.length+1)) (idxs: List (Fin2 (tCats.length+1))) : List (Fin2 (tCats.length+1)) :=
+      let nextIdxs := if ((mvil.get box.fixedDepth idx).shareLeft? box.getFixed).isSome = .true then (idx::idxs) else idxs
+      match idx with
+      | Fin2.fz => nextIdxs
+      | Fin2.fs idx => loop mvil box idx.castSucc nextIdxs
+    termination_by idx.toNat
+    decreasing_by
+      rw [Fin2.toNat_lt_iff_lt]
+      exact Fin2.castSucc_lt_succ _
+
+
+theorem depths_singleton {cat: Interleaver.Cat} (mvil: MvInterleaver [cat]) (box: Box [cat]) : box.depths mvil = [Fin2.fz] := by
+  rcases mvil
+  rcases box with ⟨_,x,_⟩ | ⟨_,_,box⟩
+  · unfold depths
+    simp
+    unfold Fin2.last
+    unfold depths.loop
+    simp
+    dsimp [fixedDepth]
+    rw [MvInterleaver.get_refl_eq_id]
+    dsimp [Interleaver.id]
+    simp
+  · rcases box
+
+
+
+
+/-
+theorem depths_mem_fixedDepth {cats} (mvil: MvInterleaver cats) (box: Box cats) : box.fixedDepth ∈ (box.depths mvil) := by
+  rcases cats with _ | ⟨cat, cats⟩
+  · rcases box
+  · dsimp [depths]
+    generalize lm1: Fin2.last = idx
+    cases box using recOfDepthOn
+    rename_i idx2 x
+    dsimp at idx2
+    simp [ofDepth_fixedDepth]
+    rcases idx2 with _ | ⟨idx2⟩
+    · dsimp at x
+      unfold ofDepth
+      simp
+      let rec aux1 (idx : Fin2 (cats.length + 1)) : Fin2.fz ∈ depths.loop mvil (fix cat x cats) idx [] := by
+        rcases idx with _ | ⟨idx⟩
+        · unfold depths.loop
+          simp
+          dsimp [fixedDepth, getFixed]
+          rw [MvInterleaver.get_refl_eq_id]
+          dsimp [Interleaver.id]
+        · unfold depths.loop
+          simp
+-/
+      --rw [← lm2] at idx
+/-
+      rcases idx with _ | ⟨idx⟩
+      · unfold depths.loop
+        simp
+        dsimp [fixedDepth, getFixed]
+        rw [MvInterleaver.get_refl_eq_id]
+        dsimp [Interleaver.id]
+      · unfold depths.loop
+        extract_lets idxs
+        simp only
+-/
+
+/-
+    rcases box with ⟨_,x,_⟩ | ⟨_,_,box⟩
+    · dsimp [Box.fixedDepth]
+      rcases idx with _ | ⟨idx⟩
+      · unfold Box.depths.loop
+        simp
+        unfold Fin2.last at lm1
+        rcases cats with _ | _
+        · simp at lm1
+          dsimp [Box.fixedDepth, Box.getFixed]
+          rcases mvil
+          unfold MvInterleaver.get
+          simp
+          dsimp [Interleaver.id]
+        · simp at lm1
+      ·
+-/
+
+
+/-
+
+  where
+    go (ild: mvil.Interleaved) (n: ℕ) (idx: Fin2 (n+1)) (idxs: List (Fin2 (n+1))) : List (Fin2 (n+1)) :=
+      match idx with
+      | Fin2.fz =>
+-/
+
 end Box
 
 

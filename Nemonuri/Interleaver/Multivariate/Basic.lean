@@ -136,51 +136,12 @@ theorem get_trans_areShare_eq_true {cats: List (Interleaver.Cat.{u})} (mvil: MvI
 
 
 
+instance (cat: Interleaver.Cat) : Inhabited (MvInterleaver [cat]) := ⟨.nil cat⟩
 
-      --conv at lm2 => arg 1; arg 1; arg 1; simp only [List.get2_fz]
-/-
-      have (eq := lm3) il2 := il.comp (mvil.get Fin2.fz idx2)
-      rewrite [← lm3] at lm1
-      rewrite [← lm3] at lm2
--/
-      --simp [← lm3] at lm1 lm2
-      --generalize (il.comp (mvil.get Fin2.fz idx2)) = il2 at lm1 lm2
+instance (cat: Interleaver.Cat) : Subsingleton (MvInterleaver [cat]) where
+  allEq a b := by rcases a; rcases b; rfl
 
-/-
-theorem get_trans {cats: List (Interleaver.Cat.{u})} (mvil: MvInterleaver cats) (idx1 idx2 idx3: Fin2 cats.length)
-  : ((mvil.get idx1 idx2).comp (mvil.get idx2 idx3)) = (mvil.get idx1 idx3) := by
-  apply Interleaver.ext
-  intro x1 x3
-  rw [Bool.eq_iff_iff, Interleaver.comp_areShare_eq_true_iff_exists]
-  simp
--/
-
-
-
-/-
-@[reducible]
-def decidableEqOfHead {α: Type u} {tys: List (Type u)} (mvil: MvInterleaver.{u} (α::tys)) : DecidableEq α :=
-  match mvil with
-  | .nil _ inst => inst
-  | .cons _ inst _ _ _ _ => inst
-
-def get {tys: List (Type u)} (mvil: MvInterleaver.{u} tys) (idx1 idx2: Fin tys.length) : Interleaver tys[idx1] tys[idx2] :=
-  match tys, mvil with
-  | [α], .nil _ _ =>
-    match idx1, idx2 with
-    | ⟨0,_⟩, ⟨0,_⟩ => (Interleaver.id: Interleaver α α)
-  | α::β::tys, .cons _ _ _ _ il mvil =>
-    match idx1, idx2 with
-    | ⟨0,_⟩, ⟨0,_⟩ => (Interleaver.id: Interleaver α α)
-    | ⟨0,_⟩, ⟨idx2+1,lm2⟩ => letI := mvil.decidableEqOfHead; il.comp (mvil.get 0 ⟨idx2, by simpa using lm2⟩)
-    | ⟨idx1+1,lm1⟩, ⟨0,_⟩ =>
-      letI : DecidableEq ((β::tys)[(0: Fin (β :: tys).length)]) := mvil.decidableEqOfHead;
-      (mvil.get 0 ⟨idx1, by simpa using lm1⟩).symm.comp il.symm
-    | ⟨idx1+1,lm1⟩, ⟨idx2+1,lm2⟩ => mvil.get ⟨idx1, by simpa using lm1⟩ ⟨idx2, by simpa using lm2⟩
--/
-
-
-
+#check List.Perm
 
 
 end MvInterleaver
