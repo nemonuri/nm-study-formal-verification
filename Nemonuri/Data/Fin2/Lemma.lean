@@ -220,6 +220,11 @@ theorem accessible_zero {n: ℕ} : Acc (· < ·) (Fin2.fz: Fin2 (n+1)) := by
   intro _ lm1
   rcases lm1
 
+
+instance : IsEmpty (Fin2 0) where
+  false x := nomatch x
+
+
 /-
 theorem accessible_of_castSucc {n: ℕ} (x: Fin2 n) (req: Acc (· < ·) x.castSucc) : Acc (· < ·) x := by
   rcases req with ⟨_, req⟩

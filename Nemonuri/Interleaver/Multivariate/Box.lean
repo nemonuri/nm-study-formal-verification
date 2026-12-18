@@ -1,15 +1,15 @@
 module
 
 
-public import Nemonuri.Interleaver.Multivariate.Basic
-
+public import Nemonuri.Interleaver.Cat
+public import Nemonuri.Data.List.Get2
 
 @[expose] public section
 
 set_option autoImplicit false
 
 
-namespace Nemonuri.MvInterleaver
+namespace Nemonuri
 
 universe u
 
@@ -157,7 +157,7 @@ theorem ofDepth_eq_iff {cats: List (Interleaver.Cat.{u})} {idx1 idx2: Fin2 cats.
     subst lm1
     rfl
 
-
+/-
 variable {cats: List (Interleaver.Cat.{u})} in
 def depths (mvil: MvInterleaver cats) (box: Box cats) : List (Fin2 cats.length) :=
   match cats with
@@ -188,7 +188,7 @@ theorem depths_singleton {cat: Interleaver.Cat} (mvil: MvInterleaver [cat]) (box
     dsimp [Interleaver.id]
     simp
   · rcases box
-
+-/
 
 
 
@@ -259,6 +259,6 @@ theorem depths_mem_fixedDepth {cats} (mvil: MvInterleaver cats) (box: Box cats) 
 end Box
 
 
-end Nemonuri.MvInterleaver
+end Nemonuri
 
 end
