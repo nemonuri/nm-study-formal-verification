@@ -41,6 +41,19 @@ def pred {n: ℕ} (x: Fin2 (n+1)) (req: x ≠ Fin2.fz) : Fin2 n :=
   | Fin2.fs idx => idx
 
 
+@[simp]
+theorem succ_pred {n: ℕ} (idx: Fin2 n) : idx.fs.pred (by simp) = idx := by
+  dsimp [Fin2.pred]
+  simp
+
+@[simp]
+theorem pred_succ {n: ℕ} (idx: Fin2 (n+1)) (req: idx ≠ Fin2.fz) : (idx.pred req).fs = idx := by
+  rcases idx
+  · contradiction
+  · simp
+
+
+
 def areEq {n: ℕ} (x1 x2: Fin2 n) : Bool :=
   match x1, x2 with
   | Fin2.fz, Fin2.fz => .true
@@ -213,6 +226,60 @@ instance {n: ℕ} : Std.LinearOrderPackage (Fin2 n) := .ofLE (Fin2 n) {
         simp at lm1
         exact Std.Asymm.asymm _ _ lm1 }
 
+@[simp]
+theorem le_last {n: ℕ} (idx: Fin2 (n+1)) : idx ≤ Fin2.last := by
+  have (eq := lm_fix) nProxy := n
+  rcases n with _ | ⟨n⟩
+  · refine Std.le_of_eq ?_
+    dsimp at idx ⊢
+    subsingleton
+  · dsimp [Fin2.last]
+    rcases idx with _ | ⟨idx⟩
+    · refine Std.le_of_lt ?_
+      simp
+    · have lm1 := le_last idx
+      revert lm1
+      simp [Std.le_iff_lt_or_eq]
+  termination_by n
+  decreasing_by
+    subst lm_fix; simp [← lm_fix]
+
+@[simp]
+theorem zero_le {n: ℕ} (idx: Fin2 (n+1)) : Fin2.fz ≤ idx := by
+  rcases idx with _ | ⟨idx⟩
+  · simp
+  · apply Std.le_of_lt
+    simp
+
+@[simp]
+theorem succ_le_succ_iff {n: ℕ} (idx1 idx2: Fin2 n) : (idx1.fs ≤ idx2.fs) ↔ (idx1 ≤ idx2) := by
+  simp [Std.le_iff_lt_or_eq]
+
+
+instance {n: ℕ} : BoundedOrder (Fin2 (n+1)) where
+  top := Fin2.last
+  le_top := by simp
+  bot := Fin2.fz
+  bot_le := by simp
+
+
+
+theorem castSucc_injective {n: ℕ} : Function.Injective (Fin2.castSucc: Fin2 n → _) := by
+  intro i1 i2 lm1
+  rcases i1 with _ | ⟨i1⟩
+  <;> rcases i2 with _ | ⟨i2⟩
+  <;> simp [Fin2.castSucc] at lm1
+  · rfl
+  · simp
+    exact castSucc_injective lm1
+
+@[simp]
+theorem castSucc_le_iff_le {n: ℕ} (idx1 idx2: Fin2 n) : (idx1.castSucc ≤ idx2.castSucc) ↔ (idx1 ≤ idx2) := by
+  simp [Std.le_iff_lt_or_eq]
+  apply or_congr_right
+  exact castSucc_injective.eq_iff
+
+
 
 
 theorem accessible_zero {n: ℕ} : Acc (· < ·) (Fin2.fz: Fin2 (n+1)) := by
@@ -223,6 +290,177 @@ theorem accessible_zero {n: ℕ} : Acc (· < ·) (Fin2.fz: Fin2 (n+1)) := by
 
 instance : IsEmpty (Fin2 0) where
   false x := nomatch x
+
+
+/-
+def foldr {α: Sort*} (n: ℕ) (f: Fin2 n → α → α) (init: α) : α :=
+  match n with
+  | 0 => init
+  | n+1 => loop n f Fin2.last init
+  where
+  loop : (n: ℕ) → (Fin2 (n+1) → α → α) → (Fin2 (n+1)) → α → α
+    | 0, f, Fin2.fz, a => f Fin2.fz a
+    | n+1, f, Fin2.fz, a => f Fin2.fz a
+    | n+1, f, Fin2.fs idx, a => loop n (fun idx0 => f idx0.castSucc) idx (f idx.fs a)
+-/
+
+def foldr {α: Sort*} (n: ℕ) (f: Fin2 n → α → α) (init: α) : α :=
+  match n with
+  | 0 => init
+  | n+1 => foldr n (fun idx => f idx.castSucc) (f Fin2.last init)
+
+
+
+section FoldRSection
+
+variable {α: Sort*}
+
+
+@[defeq, simp]
+theorem foldr_zero (f: Fin2 0 → α → α) (init: α) : foldr 0 f init = init := rfl
+
+@[defeq, simp]
+theorem foldr_succ {α: Sort*} (n: ℕ) (f: Fin2 (n+1) → α → α) (init: α)
+  : foldr (n+1) f init = foldr n (fun idx => f idx.castSucc) (f Fin2.last init) :=
+  rfl
+
+
+
+
+/-
+@[defeq, simp]
+theorem foldr_one (f: Fin2 1 → α → α) (init: α) : foldr 1 f init = (f Fin2.fz init) := by
+  dsimp [foldr, Fin2.last]
+  unfold foldr.loop
+  simp
+-/
+
+/-
+theorem foldr_succ {n: ℕ} (f: Fin2 (n+1) → α → α) (init: α)
+  : foldr (n+1) f init = f Fin2.fz (foldr n (fun (i: Fin2 n) => f i.fs) init) := by
+  dsimp [foldr]
+  rcases n with _ | n
+  · dsimp
+    rfl
+  · simp [Fin2.last]
+    conv => lhs; unfold foldr.loop
+    simp
+    induction n with
+    | zero =>
+      simp [Fin2.last]
+      unfold foldr.loop
+      simp
+      rfl
+    | succ n lm1 =>
+      simp [Fin2.last]
+      unfold foldr.loop
+      simp
+      specialize lm1 (fun idx0 => f idx0.castSucc)
+      --simp [Fin2.last] at lm1
+-/
+
+/-
+    rcases n with _ | n
+    · simp [Fin2.last]
+      unfold foldr.loop
+      simp
+      rfl
+    · simp [Fin2.last]
+      unfold foldr.loop
+      simp
+-/
+
+
+
+end FoldRSection
+
+
+def appendFunToList {n: ℕ} {α: Type*} (f: (idx: Fin2 n) → α) (xs: List α) : List α := foldr n (fun idx ls => (f idx)::ls) xs
+
+def funToList {n: ℕ} {α: Type*} (f: (idx: Fin2 n) → α) : List α := appendFunToList f []
+
+
+section FunToListSection
+
+variable {n: ℕ} {α: Type*}
+
+theorem appendFunToList_length {n: ℕ} (f: (idx: Fin2 n) → α) (xs: List α) : (appendFunToList f xs).length = n + xs.length := by
+  have (eq := lm2) nProxy := n
+  dsimp [appendFunToList]
+  rcases n with _ | n
+  · simp
+  · simp
+    have lm1 := appendFunToList_length (fun (idx: Fin2 n) => f idx.castSucc) (f last :: xs)
+    refine Eq.trans lm1 ?_
+    dsimp
+    ac_nf
+
+
+theorem funToList_length (f: (idx: Fin2 n) → α) : (funToList f).length = n := by
+  dsimp [funToList]
+  exact appendFunToList_length f []
+
+@[defeq, simp]
+theorem appendFunToList_zero {f: (idx: Fin2 0) → α} (xs: List α) : (appendFunToList f xs) = xs := by
+  dsimp [appendFunToList]
+
+theorem appendFunToList_succ (f: (idx: Fin2 (n+1)) → α) (xs: List α)
+  : (appendFunToList f xs) = (appendFunToList ((fun (idx: Fin2 n) => f idx.castSucc))) ((f Fin2.last)::xs) := by
+  dsimp [appendFunToList]
+
+
+@[defeq, simp]
+theorem funToList_zero {f: (idx: Fin2 0) → α} : (funToList f) = [] := by dsimp [funToList]
+
+
+theorem appendFunToList_funToList {n: ℕ} (f: (idx: Fin2 n) → α) (xs: List α)
+  : (appendFunToList f xs) = (funToList f) ++ xs := by
+  have (eq := lm_fix) nProxy := n
+  rcases n with _ | n
+  · simp
+  · simp [appendFunToList_succ, funToList]
+    have lm2 := appendFunToList_funToList (fun (idx: Fin2 n) => f idx.castSucc) [f last]
+    rw [lm2]
+    simp
+    exact appendFunToList_funToList _ _
+  termination_by n
+  decreasing_by all_goals (subst lm_fix; simp [← lm_fix])
+
+
+theorem funToList_succ_eq_append {f: (idx: Fin2 (n+1)) → α}
+  : (funToList f) = (funToList ((fun (idx: Fin2 n) => f idx.castSucc))) ++ [f Fin2.last] := by
+  conv => lhs; dsimp [funToList]; simp [appendFunToList_succ, appendFunToList_funToList]
+
+
+theorem appendFunToList_succ_eq_cons {n: ℕ} (f: (idx: Fin2 (n+1)) → α) (xs: List α)
+  : (appendFunToList f xs) = (f Fin2.fz)::(appendFunToList (fun (idx: Fin2 n) => f idx.fs) xs) := by
+  have (eq := lm_fix) nProxy := n
+  rcases n with _ | n
+  · dsimp [appendFunToList, Fin2.last]
+  · conv =>
+      conv => lhs; rw [appendFunToList_succ]
+      conv => rhs; rw [appendFunToList_succ]
+    exact appendFunToList_succ_eq_cons (fun (idx: Fin2 (n+1)) => f idx.castSucc) (f Fin2.last :: xs)
+  termination_by n
+  decreasing_by (subst lm_fix; simp [← lm_fix])
+
+
+theorem funToList_succ_eq_cons {f: (idx: Fin2 (n+1)) → α}
+  : (funToList f) = (f Fin2.fz)::(funToList (fun (idx: Fin2 n) => f idx.fs)) := by
+  dsimp [funToList]
+  exact appendFunToList_succ_eq_cons _ []
+
+
+
+
+end FunToListSection
+
+/-
+
+
+def funToList {n: ℕ} {α: Type*} (f: (idx: Fin2 n) → α) :
+-/
+
 
 
 /-
@@ -351,6 +589,456 @@ end
       --induction lm3 with
       --| intro x2 lm3 lm4 =>
 --#check Acc
+
+
+
+def succAbove {n: ℕ} (p: Fin2 (n+1)) (i: Fin2 n) : Fin2 (n+1) := if i.castSucc < p then i.castSucc else i.fs
+
+@[simp]
+theorem succAbove_ne {n: ℕ} (p: Fin2 (n+1)) (i: Fin2 n) : p.succAbove i ≠ p := by
+  intro lm1
+  dsimp [succAbove] at lm1
+  split_ifs at lm1 with lm2
+  · simp [lm1, Std.lt_irrefl] at lm2
+  · simp [← lm1] at lm2
+
+
+
+theorem succAbove_right_injective {n: ℕ} (p: Fin2 (n+1)) : Function.Injective (p.succAbove) := by
+  intro idx1 idx2 lm1
+  simp [succAbove] at lm1
+  split_ifs at lm1 with lm2 lm3 lm3
+  · exact castSucc_injective.eq_iff.mp lm1
+  · simp [lm1] at lm2
+    rewrite [Std.not_lt] at lm3
+    have lm4 := Std.lt_of_lt_of_le lm2 lm3
+    replace lm4 := Std.Asymm.asymm _ _ lm4
+    simp at lm4
+  · simp [← lm1] at lm3
+    rewrite [Std.not_lt] at lm2
+    have lm4 := Std.lt_of_lt_of_le lm3 lm2
+    replace lm4 := Std.Asymm.asymm _ _ lm4
+    simp at lm4
+  · simpa using lm1
+
+
+def castPred {n: ℕ} (idx: Fin2 (n+1)) (req: idx ≠ Fin2.last) : Fin2 n :=
+  match n, idx with
+  | 0, idx => absurd req (by simp; subsingleton)
+  | n+1, Fin2.fz => Fin2.fz
+  | n+1, Fin2.fs idx => (idx.castPred (by dsimp [Fin2.last] at req; simpa using req)).fs
+
+/-
+theorem castSucc_ne_last_iff_ne_last {n: ℕ} (idx: Fin2 (n+1)) : (idx.castSucc ≠ Fin2.last) ↔ (idx ≠ Fin2.last) := by
+  · rcases n with _ | ⟨n⟩
+    · dsimp [castSucc, Fin2.last]
+-/
+
+
+theorem castSucc_castPred {n: ℕ} (idx: Fin2 n) (req: idx.castSucc ≠ Fin2.last) : idx.castSucc.castPred req = idx := by
+  have (eq := lm_fix) nProxy := n
+  rcases n with _ | ⟨n⟩
+  · contradiction
+  · rcases idx with _ | ⟨idx⟩
+    · revert req
+      dsimp [castSucc]
+      unfold castPred
+      simp
+    · dsimp [castSucc, castPred] at ⊢ req
+      unfold castPred
+      simp
+      exact castSucc_castPred _ _
+  termination_by n
+  decreasing_by (subst lm_fix; simp [← lm_fix])
+
+theorem castPred_castSucc {n: ℕ} (idx: Fin2 (n+1)) (req: idx ≠ Fin2.last) : (idx.castPred req).castSucc = idx := by
+  rcases idx with _ | ⟨idx⟩
+  · rcases n with _ | ⟨n⟩
+    · dsimp [Fin2.last] at req
+      contradiction
+    · unfold castPred
+      simp
+      rfl
+  · have (eq := lm_fix) nProxy := n
+    rcases n with _ | ⟨n⟩
+    · contradiction
+    · unfold castPred
+      simp [castSucc]
+      exact castPred_castSucc idx _
+
+theorem castPred_succ {n: ℕ} (idx: Fin2 (n+1)) (req: idx ≠ Fin2.last) : (idx.castPred req).fs = idx.fs.castPred (by simpa [Fin2.last] using req) := by
+  conv => rhs; unfold castPred; simp
+
+
+@[simp]
+theorem castSucc_lt_last {n: ℕ} (p: Fin2 n) : p.castSucc < Fin2.last := by
+  rcases p
+  · simp [Fin2.last, Fin2.castSucc]
+  · simp [Fin2.last, Fin2.castSucc]
+    exact castSucc_lt_last _
+
+theorem succ_le_iff_castSucc_lt {n: ℕ} (idx1: Fin2 n) (idx2: Fin2 (n+1)) : (idx1.fs ≤ idx2) ↔ (idx1.castSucc < idx2) := by
+  rcases idx2 with _ | ⟨i⟩
+  · simp
+    rw [Std.not_le]
+    simp
+  · simp
+    rcases idx1 with _ | ⟨p⟩
+    · simp [castSucc]
+    · simp [castSucc]
+      exact succ_le_iff_castSucc_lt p i
+
+theorem le_castSucc {n: ℕ} (idx1: Fin2 (n+1)) (idx2: Fin2 n) : (idx1 ≤ idx2.castSucc) ↔ (idx1 < idx2.fs) := by
+  rcases idx1 with _ | ⟨idx1⟩
+  · simp
+  · simp
+    rcases idx2 with _ | ⟨idx2⟩
+    · simp [castSucc]
+      rw [Std.not_le]
+      simp
+    · simp [castSucc]
+      exact le_castSucc idx1 idx2
+
+
+def predAbove {n: ℕ} (p: Fin2 n) (i: Fin2 (n+1)) : Fin2 n :=
+  if h: p.castSucc < i then
+    i.pred (by {intro lm1; subst lm1; simp at h})
+  else
+    i.castPred (by {intro lm1; subst lm1; revert h; simp})
+
+
+
+theorem predAbove_of_le_castSucc {n: ℕ} (p: Fin2 n) (i: Fin2 (n+1)) (req: i ≤ p.castSucc)
+  : p.predAbove i = i.castPred (by intro lm1; subst lm1; simp [← Std.not_lt] at req) := by
+  unfold predAbove
+  have lm1 := Std.not_lt.mpr req
+  simp [lm1]
+
+theorem predAbove_of_lt_succ {n: ℕ} (p: Fin2 n) (i: Fin2 (n+1)) (req: i < p.fs)
+  : p.predAbove i = i.castPred (by intro lm1; subst lm1; simp [← Std.not_le] at req) := by
+  refine predAbove_of_le_castSucc p i ?_
+  exact (le_castSucc i p).mpr req
+
+
+
+theorem castSucc_self_predAbove {n: ℕ} (p: Fin2 n) : p.predAbove p.castSucc = p := by
+  simp [predAbove, Std.lt_irrefl]
+  exact castSucc_castPred _ _
+
+theorem succ_self_predAbove {n: ℕ} (p: Fin2 n) : p.predAbove p.fs = p := by
+  simp [predAbove, Fin2.pred]
+
+
+theorem succ_succ_predAbove {n: ℕ} (p: Fin2 n) (i: Fin2 (n+1)) : (p.fs.predAbove i.fs) = (p.predAbove i).fs := by
+  conv => lhs; unfold predAbove
+  split_ifs with lm1 <;> (simp [castSucc] at lm1)
+  · simp
+    unfold predAbove
+    simp [lm1]
+  · unfold predAbove
+    simp [lm1, castPred_succ]
+
+
+theorem predAbove_surjective {n: ℕ} (p: Fin2 n) : Function.Surjective (p.predAbove) := by
+  intro y
+  rcases p with _ | ⟨p⟩
+  <;> rcases y with _ | ⟨y⟩
+  · exists Fin2.fz.castSucc
+  · exists y.fs.fs
+  · exists Fin2.fz.castSucc
+  · have lm1 := predAbove_surjective p y
+    rcases lm1 with ⟨i, lm1⟩
+    exists i.fs
+    simpa [succ_succ_predAbove] using lm1
+
+
+def predAboveOfNe {n: ℕ} (p: Fin2 (n+1)) (i: Fin2 (n+1)) (req: p ≠ i) : Fin2 n :=
+  match p with
+  | Fin2.fz => i.pred req.symm
+  | Fin2.fs p => p.predAbove i
+
+theorem succ_succ_predAboveOfNe {n: ℕ} (p: Fin2 (n+1)) (i: Fin2 (n+1)) (req: p ≠ i)
+  : predAboveOfNe p.fs i.fs (by simpa using req) = (predAboveOfNe p i req).fs := by
+  rcases p with _ | ⟨p⟩
+  <;> rcases i with _ | ⟨i⟩
+  · contradiction
+  · simp [predAboveOfNe, predAbove, castSucc]
+  · simp [predAboveOfNe, predAbove, castSucc, castPred_succ]
+  · simp [predAboveOfNe, succ_succ_predAbove]
+
+theorem predAboveOfNe_injective {n: ℕ} (p: Fin2 (n+1)) : Function.Injective (fun (x: { i: Fin2 (n+1) // p ≠ i }) => predAboveOfNe p x.val x.property) := by
+  rintro ⟨i1, lm1⟩ ⟨i2, lm2⟩
+  simp
+  intro lm3
+  rcases p with _ | ⟨p⟩
+  <;> rcases i1 with _ | ⟨i1⟩
+  <;> rcases i2 with _ | ⟨i2⟩
+  <;> (try contradiction)
+  · simp [predAboveOfNe] at lm3
+    rw [lm3]
+  · rfl
+  · simp [predAboveOfNe, predAbove, ← succ_le_iff_castSucc_lt] at lm3
+    rcases n with _ | ⟨n⟩
+    · contradiction
+    · conv at lm3 => rw [Eq.comm]; unfold castPred; simp
+      split_ifs at lm3 with lm4
+      · subst lm3
+        simp at lm2
+        have lm5 := Std.lt_of_le_of_ne lm4 lm2
+        simp at lm5
+  · simp [predAboveOfNe, predAbove, ← succ_le_iff_castSucc_lt] at lm3
+    rcases n with _ | ⟨n⟩
+    · contradiction
+    · conv at lm3 => unfold castPred; simp
+      split_ifs at lm3 with lm4
+      · subst lm3
+        simp at lm1
+        have lm5 := Std.lt_of_le_of_ne lm4 lm1
+        simp at lm5
+  · have (eq := lm_fix) nProxy := n
+    rcases n with _ | ⟨n⟩
+    · contradiction
+    · revert lm1 lm2
+      simp
+      intro lm1 lm2 lm3
+      conv at lm3 =>
+        conv => lhs; rw [succ_succ_predAboveOfNe _ _ lm1]
+        conv => rhs; rw [succ_succ_predAboveOfNe _ _ lm2]
+      simp at lm3
+      have lm4 := @(predAboveOfNe_injective p).eq_iff
+      simp at lm4
+      specialize lm4 i1 lm1 i2 lm2
+      exact lm4.mp lm3
+  termination_by n
+  decreasing_by subst lm_fix; simp [← lm_fix]
+
+
+
+
+def insertToHom {n: ℕ} (dom cod: Fin2 (n+1)) (f: (Fin2 n) → (Fin2 n)) (dom2: Fin2 (n+1)) : Fin2 (n+1) :=
+  if h: dom = dom2 then cod else cod.succAbove (f (dom.predAboveOfNe dom2 h))
+
+theorem insertToHom_dom {n: ℕ} (dom cod: Fin2 (n+1)) (f: (Fin2 n) → (Fin2 n)) : (insertToHom dom cod f dom) = cod := by
+  simp [insertToHom]
+
+
+theorem insertToHom_eq_cod_iff_eq_dom {n: ℕ} (dom cod: Fin2 (n+1)) (f: (Fin2 n) → (Fin2 n)) (dom2: Fin2 (n+1))
+  : (insertToHom dom cod f dom2 = cod) ↔ (dom2 = dom) := by
+  constructor
+  · simp [insertToHom]
+    exact Eq.comm.mp
+  · intro lm1
+    subst lm1
+    exact insertToHom_dom _ _ f
+
+
+theorem insertToHom_injective_of_injective {n: ℕ} (dom cod: Fin2 (n+1)) (f: (Fin2 n) → (Fin2 n)) (req: Function.Injective f)
+  : Function.Injective (insertToHom dom cod f) := by
+  intro idx1 idx2 lm1
+  dsimp [insertToHom] at lm1
+  split_ifs at lm1 with lm2 lm3 lm3
+  · subst_eqs
+    rfl
+  · conv at lm1 => rw [Eq.comm]; simp
+    solve_by_elim
+  · simp at lm1
+  · conv at lm1 => rw [(succAbove_right_injective cod).eq_iff, req.eq_iff]
+    have lm4 := @dom.predAboveOfNe_injective.eq_iff
+    simp at lm4
+    specialize lm4 _ lm2 _ lm3
+    exact lm4.mp lm1
+
+
+
+/-
+    rcases dom with _ | ⟨dom⟩
+    <;> rcases idx1 with _ | ⟨idx1⟩
+    <;> rcases idx2 with _ | ⟨idx2⟩
+    <;> (try contradiction)
+    · simp [predAboveOfNe] at lm1
+      rw [lm1]
+    · rfl
+    · simp [predAboveOfNe, predAbove, ← succ_le_iff_castSucc_lt] at lm1
+      rcases n with _ | ⟨n⟩
+      · contradiction
+      · conv at lm1 => rw [Eq.comm]; unfold castPred; simp
+        split_ifs at lm1 with lm4
+        · subst lm1
+          simp at lm3
+          have lm5 := Std.lt_of_le_of_ne lm4 lm3
+          simp at lm5
+    · simp [predAboveOfNe, predAbove, ← succ_le_iff_castSucc_lt] at lm1
+      rcases n with _ | ⟨n⟩
+      · contradiction
+      · conv at lm1 => unfold castPred; simp
+        split_ifs at lm1 with lm4
+        · subst lm1
+          simp at lm2
+          have lm5 := Std.lt_of_le_of_ne lm4 lm2
+          simp at lm5
+    · rcases n with _ | ⟨n⟩
+      · contradiction
+      · revert lm2 lm3
+        simp
+        intro lm2 lm3 lm1
+        conv at lm1 =>
+          conv => lhs; rw [succ_succ_predAboveOfNe _ _ lm2]
+          conv => rhs; rw [succ_succ_predAboveOfNe _ _ lm3]
+        simp at lm1
+        --rw [succ_succ_predAboveOfNe] at lm1
+        --simp at lm2 lm3
+        --conv at lm1 =>
+        --rw [succ_succ_predAboveOfNe] at lm1
+-/
+
+/-
+      split_ifs at lm1 with lm4
+      · rcases n with _ | ⟨n⟩
+        · contradiction
+        · conv at lm1 => rw [Eq.comm]; unfold castPred; simp
+          subst lm1
+          simp at lm3
+          have lm5 := Std.lt_of_le_of_ne lm4 lm3
+          simp at lm5
+      · rcases n with _ | ⟨n⟩
+        · contradiction
+        · conv at lm1 => rw [Eq.comm]; unfold castPred; simp
+          solve_by_elim
+-/
+    --· simp [predAboveOfNe, predAbove, ← succ_le_iff_castSucc_lt] at lm1
+        --
+        --replace lm1 := lm1.symm
+        --subst lm1
+        --simp at lm3
+      --simp at lm3
+
+/-
+  rcases idx1 with _ | ⟨idx1⟩
+  <;> rcases idx2 with _ | ⟨idx2⟩
+  · rfl
+  · unfold insertToHom at lm1
+    rcases dom with _ | ⟨dom⟩
+    · conv at lm1 => simp [predAboveOfNe, Fin2.pred]; rewrite [Eq.comm]; simp
+      solve_by_elim
+    · simp [predAboveOfNe] at lm1
+      split_ifs at lm1 with lm2
+      · simp at lm1
+      · rcases n with _ | ⟨n⟩
+        · contradiction
+        · conv at lm1 =>
+            rw [cod.succAbove_right_injective.eq_iff, req.eq_iff]
+            simp [predAbove]
+            unfold castPred
+            simp
+          split_ifs at lm1 with lm3
+          · replace lm1 := lm1.symm
+            subst lm1
+            rcases dom with _ | dom
+            · contradiction
+            · simp [castSucc] at lm3
+  · unfold insertToHom at lm1
+    rcases dom with _ | ⟨dom⟩
+    · simp at lm1
+    · simp [predAboveOfNe] at lm1
+      rcases n with _ | ⟨n⟩
+      · contradiction
+      · split_ifs at lm1 with lm2
+        · conv at lm1 => rw [Eq.comm]; simp
+          solve_by_elim
+        · conv at lm1 =>
+            rw [cod.succAbove_right_injective.eq_iff, req.eq_iff]
+            simp [predAbove]
+            unfold castPred
+            simp
+          split_ifs at lm1 with lm3
+          · subst lm1
+            rcases dom with _ | dom
+            · contradiction
+            · simp [castSucc] at lm3
+  · unfold insertToHom at lm1
+    rcases dom with _ | ⟨dom⟩
+    · simp at lm1
+      conv at lm1 =>
+        rw [cod.succAbove_right_injective.eq_iff, req.eq_iff]
+        simp [predAboveOfNe]
+      rw [lm1]
+    · simp [predAboveOfNe] at lm1
+      split_ifs at lm1 with lm2 lm3 lm3
+      · subst_eqs
+        rfl
+      · conv at lm1 => rw [Eq.comm]; simp
+        solve_by_elim
+      · simp at lm1
+      · rw [cod.succAbove_right_injective.eq_iff, req.eq_iff] at lm1
+        rcases n with _ | ⟨n⟩
+        · contradiction
+        · conv at lm1 =>
+            simp [predAbove]
+            unfold castPred
+            simp
+          split_ifs at lm1 with lm4 lm5 lm5
+          · rw [lm1]
+          · subst lm1
+            simp
+            rw [Std.not_lt] at lm5
+            have lm6 := Std.lt_of_le_of_lt lm5 lm4
+            simp at lm6
+-/
+
+
+
+
+
+/-
+          rw [cod.succAbove_right_injective.eq_iff, req.eq_iff] at lm1
+          simp [predAbove] at lm1
+          unfold castPred at lm1
+          simp at lm1
+-/
+
+
+
+
+/-
+def insertToHom {n: ℕ} (dom cod: Fin2 (n+1)) (f: (Fin2 n) → (Fin2 n)) (dom2: Fin2 (n+1)) : Fin2 (n+1) :=
+  match h: compare dom dom2 with
+  | .lt => (f (dom2.pred (by {rw [Std.compare_eq_lt] at h; intro lm1; subst lm1; simp at h}))).fs
+  | .eq => cod
+  | .gt => (f (dom2.castPred (by {
+      rw [Std.compare_eq_gt] at h; intro lm1; subst lm1
+      revert h
+      apply Std.not_lt_of_ge
+      simp
+    }))).castSucc
+-/
+
+/-
+def insertToHomInv {n: ℕ} (dom cod: Fin2 (n+1)) (f: (Fin2 n) → (Fin2 n)) (dom2: Fin2 (n+1)) : Fin2 (n+1) :=
+  match h: compare dom dom2 with
+  | .lt =>
+    let dom_1 : Fin2 n := dom.castPred (by {
+      rw [Std.compare_eq_lt] at h; intro lm1; subst lm1
+      revert h
+      apply Std.not_lt_of_ge
+      simp
+    })
+    (f (predAbove dom_1 dom2))
+-/
+
+  --(dom.castPred (by intro lm1; subst lm1; rw [Std.compare_eq_lt] at h))
+/-
+  match n with
+  | 0 => Fin2.fz
+  | n+1 =>
+  match dom, dom2 with
+  | Fin2.fz, Fin2.fz => cod
+  | Fin2.fz, Fin2.fs dom2 => cod.succAbove (f dom2)
+  | Fin2.fs dom, Fin2.fz => cod.succAbove (f dom)
+  | Fin2.fs dom, Fin2.fs dom2 =>
+    insertToHom dom (f dom) (fun idx => idx.predAbove (f (dom.succAbove idx))) dom2
+-/
+
+
 
 end Fin2
 
