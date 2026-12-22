@@ -1,7 +1,7 @@
 module
 
 
-public import Nemonuri.Data.Fin2.Lemma
+public import Nemonuri.Data.Fin2.InsertErase
 
 
 @[expose] public section
@@ -13,6 +13,131 @@ universe u
 namespace Fin2
 
 def perm0 : Equiv.Perm (Fin2 0) := default
+
+
+theorem apply_eq_zero_exists_of_injective {n: ℕ} (f: (Fin2 (n+1)) → (Fin2 (n+1))) (req: Function.Injective f) : ∃(dom: Fin2 (n+1)), f dom = Fin2.fz := by
+  induction n with
+  | zero =>
+    dsimp at f ⊢
+    exists Fin2.fz
+    subsingleton
+  | succ n lm1 =>
+    by_cases lm2: f (Fin2.last) = Fin2.fz
+    · exists Fin2.last
+    · have lm1_1 := lm1 (Fin2.eraseOfHom Fin2.last f req) (Fin2.eraseOfHom_injective Fin2.last f req)
+      rcases lm1_1 with ⟨dom, lm1_1⟩
+      generalize lm3: f Fin2.last = cod at lm2
+      rcases cod with _ | ⟨cod⟩
+      · contradiction
+      · clear lm2
+        conv at lm1_1 =>
+          simp [eraseOfHom, lm3]
+          simp [predAboveOfNe, succAbove]
+        generalize lm2: (f dom.castSucc) = dom2 at lm1_1
+        rcases dom2 with _ | ⟨dom2⟩
+        · exists dom.castSucc
+        · simp [predAbove] at lm1_1
+          split_ifs at lm1_1 with lm4
+          · subst lm1_1
+            have lm1_1 := lm1 (Fin2.eraseOfHom dom.castSucc f req) (Fin2.eraseOfHom_injective _ f req)
+            rcases lm1_1 with ⟨dom2, lm1_1⟩
+            conv at lm1_1 =>
+              simp [eraseOfHom, lm2]
+              simp [predAboveOfNe]
+            generalize lm5: dom.castSucc.succAbove dom2 = dom3 at lm1_1
+            generalize lm6: f dom3 = cod3 at lm1_1
+            rcases cod3 with _ | ⟨cod3⟩
+            · exists dom3
+            · simp [predAbove, castSucc] at lm1_1
+              subst lm1_1
+              have lm7 := lm2.trans lm6.symm
+              rewrite [req.eq_iff, Eq.comm] at lm7
+              subst lm7
+              clear lm6
+              simp [succAbove] at lm5
+              split_ifs at lm5 with lm6
+              · conv at lm6 => rw [← castSucc_lt_iff_lt, lm5]; simp [Std.lt_irrefl]
+                solve_by_elim
+              · conv at lm6 => rw [← castSucc_lt_iff_lt, ← lm5]; simp
+                solve_by_elim
+          · simp [castPred] at lm1_1
+
+
+
+
+/-
+          dsimp [predAbove]
+        split_ifs at lm1_1 with lm2
+        · replace lm1_1 := congrArg Fin2.fs lm1_1
+          simp at lm1_1
+          simp [lm1_1] at lm2
+          rcases cod with _ | ⟨cod⟩
+          · clear lm2
+            have lm2 := lm1_1.trans lm3.symm
+            conv at lm2 => rw [req.eq_iff]
+-/
+
+
+
+
+
+
+
+
+    --specialize lm1 (Fin2.eraseOfHom Fin2.last f req)
+
+
+/-
+theorem apply_eq_last_exists_of_injective {n: ℕ} (f: (Fin2 (n+1)) → (Fin2 (n+1))) (req: Function.Injective f) : ∃(dom: Fin2 (n+1)), f dom = Fin2.last := by
+  induction n with
+  | zero =>
+    dsimp at f ⊢
+    exists Fin2.fz
+    subsingleton
+  | succ n lm1 =>
+    let f2 := Fin2.eraseOfHom Fin2.last f req
+    specialize lm1 f2 ?h1
+    case h1 =>
+      subst f2
+      exact Fin2.eraseOfHom_injective Fin2.last f req
+    subst f2
+    dsimp [eraseOfHom] at lm1
+-/
+
+/-
+  rcases n with _ | ⟨n⟩
+  · dsimp at f ⊢
+    exists Fin2.fz
+    subsingleton
+  · by_cases lm1: f Fin2.last = Fin2.last
+    · exists Fin2.last
+    · let f2 := Fin2.eraseOfHom Fin2.last f req
+-/
+
+/-
+theorem domain_exists_unique_of_injective {n: ℕ} (f: (Fin2 n) → (Fin2 n)) (req: Function.Injective f) (cod: Fin2 n) : ∃!(dom: Fin2 n), f dom = cod := by
+  suffices lm1: ∃(dom: Fin2 n), f dom = cod from by
+    rcases lm1 with ⟨dom, lm1⟩
+    refine ExistsUnique.intro dom lm1 ?_
+    intro dom2
+    simp [← lm1]
+    exact req.eq_iff.mp
+  induction n with
+  | zero => contradiction
+  | succ n lm1 =>
+    rcases cod with _ | ⟨cod⟩
+    ·
+-/
+  --have lm1: ∃(dom: Fin2 n), f dom = cod := by
+  --  rca
+  --refine ExistsUnique.intro ?_ ?_ ?_
+
+
+
+/-
+def invFunOfInjective {n: ℕ} (f: (Fin2 n) → (Fin2 n)) (req: Function.Injective f) (idx: Fin2 n) : Fin2 n :=
+  (Fin2.funToList f).get2 idx
+-/
 
 /-
 theorem insertToPerm_leftInverse {n: ℕ} (dom cod: Fin2 (n+1)) (perm: Equiv.Perm (Fin2 n)) : Function.LeftInverse (insertToHom cod dom perm.symm) (insertToHom dom cod perm) := by
