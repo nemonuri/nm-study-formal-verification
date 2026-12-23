@@ -831,6 +831,39 @@ theorem predAboveOfNe_inj {n: ℕ} (p: Fin2 (n+1)) (i1 i2: Fin2 (n+1)) (req1: p 
   exact lm1 i1 req1 i2 req2
 
 
+
+protected def cast {n m: ℕ} (req: n = m) (idx: Fin2 n) : Fin2 m := req ▸ idx
+
+@[simp, defeq]
+protected theorem cast_refl {n: ℕ} (idx: Fin2 n) : idx.cast (Eq.refl n) = idx := by
+  dsimp [Fin2.cast]
+
+
+@[simp]
+protected theorem cast_trans {n m k: ℕ} (req1: n = m) (req2: m = k) (idx: Fin2 n) : (idx.cast req1).cast req2 = (idx.cast (req1.trans req2)) := by
+  subst req1 req2
+  dsimp [Fin2.cast]
+
+
+protected theorem cast_injective {n m: ℕ} (req: n = m) : Function.Injective (Fin2.cast req) := by
+  intro idx1 idx2 lm1
+  subst req
+  simpa using lm1
+
+protected theorem cast_eq_cast {n m: ℕ} (req: n = m) (idx: Fin2 n) : (idx.cast req) = (idx |> cast (by subst req; rfl)) := by
+  dsimp [Fin2.cast]
+  rw [eqRec_eq_cast]
+
+protected theorem heq_of_cast_eq {n m: ℕ} (idx1: Fin2 n) (idx2: Fin2 m) (req1: n = m) (req2: idx1.cast req1 = idx2) : idx1 ≍ idx2 := by
+  rw [Fin2.cast_eq_cast] at req2
+  exact heq_of_cast_eq _ req2
+
+/-
+protected theorem cast_of_heq.{um} {n: ℕ}
+  {motive: Fin2 n → Sort um} --{n m: ℕ} (req1: n = m) (idx1: Fin2 n) (idx2: Fin2 m) (req2: idx1 ≍ idx2)
+  {m: ℕ} (req1: n = m)
+-/
+
 /-
             simp [predAboveOfNe, predAbove, lm3, castSucc_castPred, lm2, succAbove,
                   not_lt_succ_of_gt_castSucc, lm1]
