@@ -1,7 +1,6 @@
 module
 
-public import Nemonuri.Data.List.Get2
-public import Nemonuri.Data.Fin2.Lemma
+public import Nemonuri.Data.List.BuildStep
 public import Mathlib.CategoryTheory.ConcreteCategory.Basic
 
 
@@ -21,6 +20,8 @@ structure ListIndex (ls: List α) : Type where
   val: Fin2 ls.length
 
 namespace ListIndex
+
+instance (ls: List α) : WellFoundedRelation (ListIndex ls) := invImage (fun x => x.val) inferInstance
 
 instance : IsEmpty (ListIndex ([]: List α)) := ⟨fun x => nomatch x⟩
 
@@ -46,6 +47,50 @@ instance (a1 a2: α) (as: List α) : Nontrivial (ListIndex (a1::a2::as)) where
 
 instance (ls: List α) : DecidableEq (ListIndex ls) := fun _ _ => decidable_of_decidable_of_iff (ListIndex.ext_iff.symm)
 
+def elem {ls: List α} (idx: ListIndex ls) : α := ls.get2 idx.val
+
+
+def succCons {ls: List α} (l: α) (idx: ListIndex ls) : ListIndex (l::ls) where
+  val := idx.val.fs
+
+theorem succCons_elem {ls: List α} (l: α) (idx: ListIndex ls) : (idx.succCons l).elem = idx.elem := by
+  dsimp [elem, succCons]
+
+
+def shuffle {ls: List α} (perm: Equiv.Perm (Fin2 ls.length)) (idx: ListIndex ls) : ListIndex (ls.shuffleOfPerm perm) where
+  val := (perm.symm idx.val).cast (List.shuffleOfPerm_length.symm)
+
+theorem shuffle_elem {ls: List α} (perm: Equiv.Perm (Fin2 ls.length)) (idx: ListIndex ls) : (idx.shuffle perm).elem = idx.elem := by
+  dsimp [elem, shuffle]
+  simp [List.shuffleOfPerm_get2]
+
+
+def followPath {ls1 ls2: List α} (path: List.BuildPath ls1 ls2) (idx: ListIndex ls1) : ListIndex ls2 :=
+  let ⟨qpath⟩ := path
+  match qpath with
+  | .nil => idx
+  | .cons qpath (.cons x) => followPath ⟨qpath⟩ idx |> succCons x
+  | .cons qpath (.shuffle perm _ lm1) => followPath ⟨qpath⟩ idx |> shuffle perm |> cast (congrArg _ lm1.symm)
+
+theorem followPath_elem {ls1 ls2: List α} (path: List.BuildPath ls1 ls2) (idx: ListIndex ls1) : (followPath path idx).elem = idx.elem := by
+  rcases path with ⟨qpath⟩
+  rcases qpath with _ | ⟨qpath, step⟩
+  · simp [followPath]
+  · rcases step with _ | ⟨_,_,lm1⟩
+    · simp [followPath, succCons_elem]
+      exact followPath_elem ⟨qpath⟩ _
+    · simp at lm1
+      subst lm1
+      unfold followPath
+      simp [shuffle_elem]
+      exact followPath_elem ⟨qpath⟩ _
+
+
+theorem followPath_elem_eq {ls1 ls2: List α} (path1 path2: List.BuildPath ls1 ls2) (idx: ListIndex ls1)
+  : (followPath path1 idx).elem = (followPath path2 idx).elem := by
+  simp [followPath_elem]
+
+
 
 structure EqBundle {ls: List α} (idx: ListIndex ls) : Type u where
   val: α
@@ -55,7 +100,7 @@ section
 
 variable {ls1 ls2: List α}
 
-def AreElemEq (idx1: ListIndex ls1) (idx2: ListIndex ls2) : Prop := ls1.get2 idx1.val = ls2.get2 idx2.val
+def AreElemEq (idx1: ListIndex ls1) (idx2: ListIndex ls2) : Prop := idx1.elem = idx2.elem
 
 
 structure ElemEqHom (idx1: ListIndex ls1) (idx2: ListIndex ls2) : Type where ofProof :: toProof : idx1.AreElemEq idx2
@@ -106,7 +151,56 @@ instance (ls: List α) : ConcreteCategory (ListIndex ls) ElemEqHom where
   hom := id
   ofHom := id
 
+
+def functorOfFollowPath {ls1 ls2: List α} (path: List.BuildPath ls1 ls2) : (ListIndex ls1) ⥤ (ListIndex ls2) where
+  obj := followPath path
+  map elemEq := ⟨by {
+    rcases elemEq with ⟨lm1⟩
+    dsimp [AreElemEq] at lm1 ⊢
+    simpa [followPath_elem] using lm1}⟩
+
+structure BuildPathCat (α: Type u) where ofList :: toList: List α
+
+instance (α: Type u) : Category (BuildPathCat α) where
+  Hom x1 x2 := List.BuildPath x1.toList x2.toList
+  id _ := ⟨.nil⟩
+  comp bp1 bp2 := ⟨bp1.toPath.comp bp2.toPath⟩
+
+
 end CatSection
+
+
+
+
+
+
+/-
+structure ListAndIndex (α : Type u) where
+  list: List α
+  index: ListIndex list
+
+namespace ListAndIndex
+
+structure BuildPathHom (li1 li2: ListAndIndex α) where
+  buildPath: List.BuildPath li1.list li2.list
+
+
+
+section CatSection
+
+open CategoryTheory
+
+instance {α : Type u} : Category (ListAndIndex α) where
+  Hom := BuildPathHom
+  id _ := ⟨⟨.nil⟩⟩
+  comp bp1 bp2 := ⟨⟨bp1.buildPath.toPath.comp bp2.buildPath.toPath⟩⟩
+
+end CatSection
+
+
+end ListAndIndex
+-/
+
 
 /-
 structure MaybeEqHom {ls1 ls2: List α} (idx1: ListIndex ls1) (idx2: ListIndex ls2) : Type where

@@ -84,6 +84,33 @@ theorem comp_symm [DecidableEq T2] (h: il1.AreConnected il2) : (il1.comp il2).Ar
     exists x1
     exists x2
 
+
+theorem comp_left [DecidableEq T2] {T4: Type*} {il3: Interleaver T3 T4} (h1: il1.AreConnected il2) (h2: il2.AreConnected il3) : (il1.comp il2).AreConnected il3 := by
+  simp [areConnected_iff] at h1 h2 ⊢
+  intro x3
+  specialize h2 x3
+  rcases h2 with ⟨lm1, lm2⟩
+  simp at lm1 lm2
+  constructor
+  · simp
+    intro x1 lm3
+    simp [Interleaver.comp_areShare_eq_true_iff_exists] at lm3
+    rcases lm3 with ⟨x2, lm3, lm4⟩
+    exact lm1 x2 lm4
+  · simp
+    intro x4 lm3
+    simp [Interleaver.comp_areShare_eq_true_iff_exists]
+    specialize lm2 x4 lm3
+    rcases lm2 with ⟨x2, lm2⟩
+    specialize h1 x2
+    have lm4 := h1.mpr ⟨x3, lm2⟩
+    rcases lm4 with ⟨x1, lm4⟩
+    exists x1
+    exists x2
+
+
+
+
 theorem symm_comp_left_comp_right_eq_right [DecidableEq T1] [DecidableEq T2] (h: il1.AreConnected il2) : (il1.symm.comp il1).comp il2 = il2 := by
   apply Interleaver.ext
   intro x2 x3
@@ -102,17 +129,29 @@ theorem symm_comp_left_comp_right_eq_right [DecidableEq T1] [DecidableEq T2] (h:
     refine ⟨?_, lm1⟩
     exists x1
 
-theorem self_symm (il: Interleaver T1 T1) : il.AreConnected il.symm := by
+theorem self_symm (il: Interleaver T1 T2) : il.AreConnected il.symm := by
   refine .mk ?_ ?_ <;> (dsimp [Interleaver.symm_areShare_eq_areShare])
   · intro x2 x1 lm1
     exists x1
   · intro x2 x1 lm1
     exists x1
 
+
+theorem symm_self (il: Interleaver T1 T2) : il.symm.AreConnected il := by
+  have lm1 := self_symm il.symm
+  simpa [Interleaver.symm_symm] using lm1
+
+
 theorem id_id [DecidableEq T1] : (Interleaver.id: Interleaver T1 T1).AreConnected Interleaver.id := by
   rw [areConnected_iff]
   dsimp [Interleaver.id]
   simp
+
+/-
+protected theorem trans {T4: Type*} {il1: Interleaver T1 T2} {il2: Interleaver T2 T3} {il3: Interleaver T3 T4}
+  (h1: il1.AreConnected il2) (h2: il2.AreConnected il3) : il1.AreConnected il3 := by
+-/
+
 
 /-
 theorem symm_symm_eq_self (il: Interleaver T1 T1) (h: il.AreConnected il) : il.symm = il := by

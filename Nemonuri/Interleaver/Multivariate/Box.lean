@@ -2,7 +2,7 @@ module
 
 
 public import Nemonuri.Interleaver.Cat
-public import Nemonuri.Data.List.Get2
+public import Nemonuri.Data.List.BuildStep
 
 @[expose] public section
 
@@ -13,7 +13,7 @@ namespace Nemonuri
 
 universe u
 
-inductive Box : List (Interleaver.Cat.{u}) → Type _ where
+inductive Box : List (Interleaver.Cat.{u}) → Type (u+1) where
   | fix (cat: Interleaver.Cat) (x: cat) (cats: List (Interleaver.Cat)) : Box (cat::cats)
   | intro (cat: Interleaver.Cat) (cats: List (Interleaver.Cat)) : Box cats → Box (cat::cats)
 
@@ -67,6 +67,11 @@ def getFixed {cats: List (Interleaver.Cat.{u})} (box: Box cats) : box.FixedCat :
   | .fix cat x cats => x
   | .intro cat cats box => box.getFixed
 
+@[defeq]
+theorem intro_getFixed {cat: Interleaver.Cat} {cats: List (Interleaver.Cat.{u})} (box: Box cats) : (intro cat cats box).getFixed = box.getFixed := by
+  conv => lhs; dsimp [getFixed]
+
+
 def ofDepth (cats: List (Interleaver.Cat.{u})) (idx: Fin2 cats.length) (x: cats.get2 idx) : Box cats :=
   match cats, idx with
   | cat::cats, Fin2.fz => .fix cat x cats
@@ -76,13 +81,10 @@ theorem ofDepth_fixedDepth (cats: List (Interleaver.Cat.{u})) (idx: Fin2 cats.le
   rcases cats with _ | _
   · exact idx.toFin.elim0
   · rcases idx with _ | ⟨idx⟩
-    · dsimp at x
-      unfold ofDepth
-      simp [fixedDepth]
-    · dsimp at x
-      unfold ofDepth
-      simp [fixedDepth]
+    · simp [ofDepth, fixedDepth]
+    · simp [ofDepth, fixedDepth]
       exact ofDepth_fixedDepth _ _ _
+
 
 theorem ofDepth_getFixed (cats: List (Interleaver.Cat.{u})) (idx: Fin2 cats.length) (x: cats.get2 idx) : (ofDepth cats idx x).getFixed ≍ x := by
   rcases cats with _ | ⟨cat, cats⟩
@@ -91,18 +93,19 @@ theorem ofDepth_getFixed (cats: List (Interleaver.Cat.{u})) (idx: Fin2 cats.leng
     have (eq := lm1) box := ofDepth (cat :: cats) idx x
     rw [← lm1]
     rcases idx with _ | ⟨idx⟩
-    · dsimp at x
-      unfold ofDepth at lm1
-      simp at lm1
+    · simp [ofDepth] at lm1
       subst lm1
       dsimp [getFixed]
       rfl
-    · dsimp at x
-      unfold ofDepth at lm1
-      simp at lm1
+    · simp [ofDepth] at lm1
       subst lm1
       dsimp [getFixed]
       exact ofDepth_getFixed cats idx x
+
+theorem ofDepth_getFixed_cast (cats: List (Interleaver.Cat.{u})) (idx: Fin2 cats.length) (x: cats.get2 idx) (req: (ofDepth cats idx x).FixedCat.carrier = (cats.get2 idx).carrier)
+  : cast req (ofDepth cats idx x).getFixed = x := by
+  rw [cast_eq_iff_heq]
+  exact ofDepth_getFixed _ _ _
 
 
 @[ext]
@@ -127,6 +130,24 @@ theorem ofDepth_eta {cats: List (Interleaver.Cat.{u})} (box: Box cats) : (ofDept
   · exact ofDepth_getFixed _ _ _
 
 
+theorem ofDepth_eq_iff {cats: List (Interleaver.Cat.{u})} {idx1 idx2: Fin2 cats.length} {x1: cats.get2 idx1} {x2: cats.get2 idx2}
+  : (ofDepth cats idx1 x1 = ofDepth cats idx2 x2) ↔ (idx1 = idx2 ∧ x1 ≍ x2) := by
+  conv => lhs; rw [Box.ext_iff]; simp [ofDepth_fixedDepth]
+  simp only [and_congr_right_iff]
+  intro lm1
+  subst lm1
+  constructor
+  · intro lm1
+    replace lm1 := (ofDepth_getFixed cats idx1 x1).symm.trans lm1
+    exact lm1.trans (ofDepth_getFixed cats idx1 x2)
+  · intro lm1
+    simp only [heq_eq_eq] at lm1
+    subst lm1
+    rfl
+
+
+
+
 @[elab_as_elim]
 def recOfDepth.{um} {cats: List (Interleaver.Cat.{u})}
   {motive: Box cats → Sort um}
@@ -142,20 +163,173 @@ def recOfDepthOn.{um} {cats: List (Interleaver.Cat.{u})}
   recOfDepth ofDepth t
 
 
-theorem ofDepth_eq_iff {cats: List (Interleaver.Cat.{u})} {idx1 idx2: Fin2 cats.length} {x1: cats.get2 idx1} {x2: cats.get2 idx2}
-  : (ofDepth cats idx1 x1 = ofDepth cats idx2 x2) ↔ (idx1 = idx2 ∧ x1 ≍ x2) := by
-  conv => lhs; rw [Box.ext_iff]; simp [ofDepth_fixedDepth]
-  simp only [and_congr_right_iff]
-  intro lm1
-  subst lm1
-  constructor
-  · intro lm1
-    replace lm1 := (ofDepth_getFixed cats idx1 x1).symm.trans lm1
-    exact lm1.trans (ofDepth_getFixed cats idx1 x2)
-  · intro lm1
-    simp only [heq_eq_eq] at lm1
-    subst lm1
+section
+
+universe um
+
+variable {cats: List (Interleaver.Cat.{u})} {motive0: Box cats → Sort um}
+         (ofDepth0: (idx: Fin2 cats.length) → (x: cats.get2 idx) → motive0 (.ofDepth cats idx x))
+
+
+theorem ofDepth_recOfDepth (idx0: Fin2 cats.length) (x0: cats.get2 idx0)
+  : recOfDepth ofDepth0 (.ofDepth cats idx0 x0) = ofDepth0 idx0 x0 := by
+  dsimp [recOfDepth]
+  rw [cast_eq_iff_heq]
+  have lm1 := ofDepth_fixedDepth cats idx0 x0
+  have lm2 := ofDepth_getFixed cats idx0 x0
+  congr
+
+end
+
+
+
+
+def shuffle {cats: List (Interleaver.Cat.{u})} (perm: Equiv.Perm (Fin2 cats.length)) (box: Box cats) : Box (cats.shuffleOfPerm perm) := by
+  cases box using recOfDepthOn
+  rename_i idx x
+  exact Box.ofDepth (cats.shuffleOfPerm perm) ((perm.symm idx).cast (List.shuffleOfPerm_length |>.symm)) (x |> cast (by {simp [List.shuffleOfPerm_get2]}))
+
+theorem shuffle_fixedDepth_cast {cats: List (Interleaver.Cat.{u})} (perm: Equiv.Perm (Fin2 cats.length)) (box: Box cats)
+  : (shuffle perm box).fixedDepth.cast (by simp [List.shuffleOfPerm_length]) = (perm.symm box.fixedDepth) := by
+  generalize lm1: shuffle perm box = box2
+  cases box2 using recOfDepthOn
+  rename_i idx2 x2
+  simp [ofDepth_fixedDepth]
+  cases box using recOfDepthOn
+  rename_i idx x
+  simp [ofDepth_fixedDepth]
+  conv at lm1 =>
+    simp [shuffle, recOfDepthOn, ofDepth_recOfDepth]
+    rw [ofDepth_eq_iff]
+  rcases lm1 with ⟨lm1, lm2⟩
+  simp [← lm1]
+
+theorem shuffle_fixedDepth {cats: List (Interleaver.Cat.{u})} (perm: Equiv.Perm (Fin2 cats.length)) (box: Box cats)
+  : (shuffle perm box).fixedDepth = (perm.symm box.fixedDepth).cast (by simp [List.shuffleOfPerm_length]) := by
+  rw [← shuffle_fixedDepth_cast]
+  simp
+
+
+theorem shuffle_fixedCat {cats: List (Interleaver.Cat.{u})} (perm: Equiv.Perm (Fin2 cats.length)) (box: Box cats)
+  : (shuffle perm box).FixedCat = box.FixedCat := by
+  dsimp [fixedCat_def]
+  simp [shuffle_fixedDepth, List.shuffleOfPerm_get2]
+
+theorem shuffle_getFixed {cats: List (Interleaver.Cat.{u})} (perm: Equiv.Perm (Fin2 cats.length)) (box: Box cats)
+  : (shuffle perm box).getFixed ≍ box.getFixed := by
+  generalize lm2: shuffle perm box = box2
+  cases box2 using recOfDepthOn
+  rename_i idx2 x2
+  rw! [ofDepth_getFixed]
+  simp
+  cases box using recOfDepthOn
+  rename_i idx x
+  rw! [ofDepth_getFixed]
+  simp
+  conv at lm2 =>
+    rewrite [Box.ext_iff]
+    simp [shuffle_fixedDepth, ofDepth_fixedDepth]
+    rhs
+    rw! [ofDepth_getFixed]
+    simp
+  rcases lm2 with ⟨lm2, lm3⟩
+  refine lm3.symm.trans ?_
+  clear lm3
+  dsimp [shuffle, recOfDepthOn]
+  rw [ofDepth_recOfDepth]
+  rw! [ofDepth_getFixed]
+  simp
+
+
+
+def followPath {cats1 cats2: List (Interleaver.Cat.{u})} (path: cats1.BuildPath cats2) (box: Box cats1) : Box cats2 :=
+  let ⟨qpath⟩ := path
+  match qpath with
+  | .nil => box
+  | .cons qpath (.cons cat) => (followPath ⟨qpath⟩ box).intro cat
+  | .cons qpath (.shuffle perm _ lm1) => (followPath ⟨qpath⟩ box) |> shuffle perm |> cast (congrArg _ lm1.symm)
+
+theorem followPath_fixedCat {cats1 cats2: List (Interleaver.Cat.{u})} (path: cats1.BuildPath cats2) (box: Box cats1)
+  : (followPath path box).FixedCat = box.FixedCat := by
+  rcases path with ⟨qpath⟩
+  rcases qpath with _ | ⟨qpath, step⟩
+  · simp [followPath]
+  · rcases step with _ | ⟨_,_,lm1⟩
+    · simp [followPath, intro_fixedCat_eq]
+      exact followPath_fixedCat _ _
+    · dsimp at lm1
+      subst lm1
+      unfold followPath
+      simp [shuffle_fixedCat]
+      exact followPath_fixedCat _ _
+
+
+theorem followPath_getFixed {cats1 cats2: List (Interleaver.Cat.{u})} (path: cats1.BuildPath cats2) (box: Box cats1)
+  : (followPath path box).getFixed ≍ box.getFixed := by
+  have (eq := lm2) box2 := followPath path box
+  rw [← lm2] at ⊢
+  rcases path with ⟨qpath⟩
+  rcases qpath with _ | ⟨qpath, step⟩
+  · simp [followPath] at lm2
+    subst lm2
     rfl
+  · rcases step with _ | ⟨_,_,lm1⟩
+    · simp [followPath] at lm2
+      subst lm2
+      simp [intro_getFixed]
+      exact followPath_getFixed _ _
+    · dsimp at lm1
+      subst lm1
+      conv at lm2 =>
+        unfold followPath
+        simp
+      subst lm2
+      rw! [shuffle_getFixed]
+      simp
+      exact followPath_getFixed _ _
+  termination_by sizeOf path
+  decreasing_by
+    · simp
+      rename_i lm3 _ _ _ _ _
+      simp at lm3
+      simp [lm3]
+      apply Nat.zero_lt_of_ne_zero
+      simp
+    · simp
+      rename_i lm3 _ _ _ _ _ _ _
+      simp at lm3
+      simp [lm3]
+      apply Nat.zero_lt_of_ne_zero
+      simp
+
+
+
+
+
+/-
+theorem shuffle_fixedCat {cats: List (Interleaver.Cat.{u})} (perm: Equiv.Perm (Fin2 cats.length)) (box: Box cats)
+  : (shuffle perm box).FixedCat = box.FixedCat := by
+  cases lm1: box using recOfDepthOn
+  rename_i idx x
+  dsimp [fixedCat_def]
+  simp [ofDepth_fixedDepth]
+  generalize lm2 : (shuffle perm (ofDepth cats idx x)).fixedDepth = idx2
+-/
+/-
+    conv =>
+      arg 1
+      arg 2
+      ext
+-/
+/-
+      conv =>
+        rw! (castMode := .all) (occs := [5]) [ofDepth_fixedDepth]
+-/
+      --rw! (castMode := .all) [ofDepth_fixedDepth]
+
+
+
+
 
 /-
 variable {cats: List (Interleaver.Cat.{u})} in

@@ -2,8 +2,7 @@ module
 
 
 public import Nemonuri.Interleaver.Cat
-public import Nemonuri.Data.List.Get2
-public import Nemonuri.Data.Fin2.Lemma
+public import Nemonuri.Data.List.BuildStep
 
 
 @[expose] public section
@@ -96,7 +95,19 @@ theorem count_eq {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) :
     · simp [Nat.mul_add, Nat.add_mul]
       omega
 
+def getInterleaver {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) (idx1 idx2: Fin2 cats.length) : Interleaver (cats.get2 idx1) (cats.get2 idx2) :=
+  match cats, pmvil with
+  | [cat], .nil _ =>
+    match idx1, idx2 with
+    | Fin2.fz, Fin2.fz => (Interleaver.id: Interleaver cat cat)
+  | .cons cat _, .cons _ _ ilMap pmvil =>
+    match idx1, idx2 with
+    | Fin2.fz, Fin2.fz => (Interleaver.id: Interleaver cat cat)
+    | Fin2.fz, Fin2.fs idx2 => ilMap idx2
+    | Fin2.fs idx1, Fin2.fz => (ilMap idx1).symm
+    | Fin2.fs idx1, Fin2.fs idx2 => pmvil.getInterleaver idx1 idx2
 
+/-
 def getInterleaver {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) (idx1 idx2: Fin2 cats.length) : Interleaver (cats.get2 idx1) (cats.get2 idx2) :=
   match pmvil, idx1, idx2 with
   | .nil cat, Fin2.fz, Fin2.fz => (Interleaver.id: Interleaver cat cat)
@@ -104,14 +115,15 @@ def getInterleaver {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats)
   | .cons _ _ ilMap _, Fin2.fz, Fin2.fs idx2 => ilMap idx2
   | .cons _ _ ilMap _, Fin2.fs idx1, Fin2.fz => (ilMap idx1).symm
   | .cons _ _ _ pmvil, Fin2.fs idx1, Fin2.fs idx2 => pmvil.getInterleaver idx1 idx2
+-/
+
 
 
 theorem getInterleaver_refl_eq_id {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) (idx: Fin2 cats.length) : pmvil.getInterleaver idx idx = Interleaver.id := by
   rcases pmvil with _ | ⟨_,_,_,pmvil⟩
   · dsimp at idx
     rcases idx with _ | ⟨idx⟩
-    · unfold getInterleaver
-      simp
+    · simp [getInterleaver]
       rfl
     · exact isEmptyElim idx.toFin
   · dsimp at idx
@@ -133,13 +145,35 @@ theorem getInterleaver_symm_eq_symm {cats: List (Interleaver.Cat)} (pmvil: PreMv
     <;> rcases idx2 with _ | ⟨idx2⟩
     · simp [getInterleaver_refl_eq_id]
       exact Interleaver.id_symm
-    · unfold getInterleaver
-      simp
-    · unfold getInterleaver
-      simp [Interleaver.symm_symm]
-    · unfold getInterleaver
-      simp
+    · simp [getInterleaver]
+    · simp [getInterleaver, Interleaver.symm_symm]
+    · simp [getInterleaver]
       exact pmvil.getInterleaver_symm_eq_symm idx1 idx2
+
+
+@[ext]
+protected theorem ext_getInterleaver {cats: List (Interleaver.Cat)} {pmvil1 pmvil2: PreMvInterleaver cats} (req: ∀(idx1 idx2: Fin2 cats.length), pmvil1.getInterleaver idx1 idx2 = pmvil2.getInterleaver idx1 idx2)
+  : pmvil1 = pmvil2 := by
+  rcases cats with _ | ⟨cat, cats⟩
+  · contradiction
+  · dsimp at req
+    rcases pmvil1 with _ | ⟨_,_,ilMap1,pmvil1⟩
+    <;> rcases pmvil2 with _ | ⟨_,_,ilMap2,pmvil2⟩
+    · rfl
+    · contradiction
+    · contradiction
+    · simp
+      refine ⟨?_, ?_⟩
+      · apply funext
+        intro idx
+        specialize req Fin2.fz idx.fs
+        simp [getInterleaver] at req
+        exact req
+      · have lm1 (idx1 idx2: Fin2 (cats.length)) := req idx1.fs idx2.fs
+        simp [getInterleaver] at lm1
+        exact PreMvInterleaver.ext_getInterleaver lm1
+
+
 
 
 
@@ -150,7 +184,14 @@ def extend {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) (cat: I
 theorem extend_getInterleaver_zero_succ {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) (cat: Interleaver.Cat) (idx: Fin2 cats.length) (il: Interleaver cat (cats.get2 idx)) (idx2: Fin2 cats.length)
   : ((pmvil.extend cat idx il).getInterleaver Fin2.fz idx2.fs) = ((pmvil.getInterleaver idx2 idx).comp il.symm).symm := by
   dsimp [extend]
-  conv => lhs; unfold getInterleaver; simp
+  conv => lhs; simp [getInterleaver]
+
+theorem extend_getInterleaver_succ_zero {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) (cat: Interleaver.Cat) (idx: Fin2 cats.length) (il: Interleaver cat (cats.get2 idx)) (idx2: Fin2 cats.length)
+  : ((pmvil.extend cat idx il).getInterleaver idx2.fs Fin2.fz) = ((pmvil.getInterleaver idx2 idx).comp il.symm) := by
+  conv =>
+    lhs
+    rw [← getInterleaver_symm_eq_symm, extend_getInterleaver_zero_succ]
+    simp [Interleaver.symm_symm]
 
 
 end PreMvInterleaver

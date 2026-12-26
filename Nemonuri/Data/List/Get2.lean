@@ -1,7 +1,7 @@
 module
 
 public import Nemonuri.Data.Fin2.Equiv
-public import Mathlib.Data.List.Induction
+--public import Mathlib.Data.List.Induction
 
 @[expose] public section
 
@@ -74,6 +74,60 @@ theorem get2_eq_toFin_get (xs: List α) (idx: Fin2 xs.length)
     · simp
       exact get2_eq_toFin_get xs idx
 
+@[ext]
+protected theorem ext_get2 {xs1 xs2: List α} (req: ∃(h: xs1.length = xs2.length), ∀(idx: Fin2 xs1.length), xs1.get2 idx = xs2.get2 (idx.cast h)) : xs1 = xs2 := by
+  rcases req with ⟨lm1, lm2⟩
+  rcases xs1 with _ | ⟨x1, xs1⟩
+  <;> rcases xs2 with _ | ⟨x2, xs2⟩
+  <;> simp at lm1
+  · rfl
+  · simp
+    rename_i lm1_1
+    have lm3 := lm2 Fin2.fz
+    simp at lm3
+    generalize lm4: Fin2.cast lm1_1 Fin2.fz = idx at lm3
+    rcases idx with _ | ⟨idx⟩
+    · simp at lm3
+      refine ⟨lm3, ?_⟩
+      refine List.ext_get2 ⟨lm1, fun idx => ?_⟩
+      specialize lm2 idx.fs
+      simp at lm2
+      clear lm4
+      generalize lm4: Fin2.cast lm1_1 idx.fs = idx2 at lm2
+      dsimp at idx2
+      rcases idx2 with _ | ⟨idx2⟩
+      · replace lm4 := Fin2.heq_of_cast_eq _ _ _ lm4
+        conv at lm4 =>
+          rw! (castMode := .all) [lm1]
+          simp
+        solve_by_elim
+      · simp at lm2
+        rw [lm2]
+        apply congrArg _
+        replace lm4 := Fin2.heq_of_cast_eq _ _ _ lm4
+        conv at lm4 =>
+          rw! (castMode := .all) [lm1]
+          simp
+        dsimp [Fin2.cast]
+        exact lm4.symm
+    · replace lm4 := Fin2.heq_of_cast_eq _ _ _ lm4
+      conv at lm4 =>
+        rw! (castMode := .all) [lm1]
+        simp
+      solve_by_elim
+
+
+/-
+    specialize lm2 Fin2.fz
+    simp at lm2
+    clear lm1
+    generalize lm3: Fin2.cast lm1 Fin2.fz = idx at lm2
+    rcases idx with _ | ⟨idx⟩
+-/
+    --refine ⟨?_, ?_⟩
+
+
+
 
 def eraseIdx2 (xs: List α) (idx: Fin2 xs.length) : List α :=
   match xs, idx with
@@ -92,7 +146,6 @@ theorem eraseIdx2_length (xs: List α) (idx: Fin2 xs.length) : xs.length = (eras
 
 
 
-#check ofFn_getElem
 
 theorem get2_of_funToList {n: ℕ} (f: Fin2 n → α) (idx: Fin2 n) : (Fin2.funToList f).get2 (idx.cast (Fin2.funToList_length f |>.symm)) = f idx := by
   have (eq := lm1) xs := Fin2.funToList f
@@ -180,8 +233,6 @@ theorem shuffleOfPerm_get2 (xs: List α) (perm: Equiv.Perm (Fin2 xs.length)) (id
   dsimp [shuffleOfPerm]
   exact get2_of_funToList _ _
 
-
-#print shuffleOfPerm_get2
 
 /-
 theorem shuffleOfPerm_get2 (xs: List α) (perm: Equiv.Perm (Fin2 xs.length)) (idx: Fin2 xs.length)
@@ -421,6 +472,9 @@ theorem shuffleOfPerm_get2 (xs: List α) (perm: Equiv.Perm (Fin2 xs.length)) (id
 
 
 end PermSection
+
+
+
 
 
 

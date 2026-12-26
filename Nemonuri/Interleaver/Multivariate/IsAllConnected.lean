@@ -65,7 +65,7 @@ end
 def IsConnectedFinset (pmvil: PreMvInterleaver cats) (fs: Finset (Fin2 cats.length)) : Prop :=
   ∀(idx1 idx2 idx3: fs), pmvil.AreConnectedTriple idx1 idx2 idx3
 
-def IsAllConnected (pmvil: PreMvInterleaver cats) : Prop := pmvil.IsConnectedFinset Finset.univ
+def IsAllConnected (pmvil: PreMvInterleaver cats) : Prop := ∀(idx1 idx2 idx3: Fin2 cats.length), pmvil.AreConnectedTriple idx1 idx2 idx3 --pmvil.IsConnectedFinset Finset.univ
 
 
 namespace IsAllConnected
@@ -73,26 +73,117 @@ namespace IsAllConnected
 
 theorem of_single {cat: Interleaver.Cat} (pmvil: PreMvInterleaver [cat]) : pmvil.IsAllConnected := by
   rcases pmvil with _ | _
-  · dsimp [IsAllConnected, IsConnectedFinset]
+  · dsimp [IsAllConnected]
     simp
-  · rename_i pmvil _; exact isEmptyElim pmvil
+  · contradiction
+
+
+theorem getInterleaver_comp {cats: List (Interleaver.Cat)} {pmvil: PreMvInterleaver cats} (h: pmvil.IsAllConnected) (idx1 idx2 idx3: Fin2 cats.length)
+  : (pmvil.getInterleaver idx1 idx2).comp (pmvil.getInterleaver idx2 idx3) = pmvil.getInterleaver idx1 idx3 := by
+  rcases pmvil with _ | ⟨cat,cats,ilMap,pmvil⟩
+  · revert idx1 idx2 idx3
+    simp
+    intro idx
+    rcases idx
+    · simp [getInterleaver, Interleaver.comp_id]
+    · contradiction
+  · dsimp at idx1 idx2 idx3
+    dsimp [IsAllConnected] at h
+    simp [areConnectedTriple_iff] at h
+    have lm3 (idx1 idx2 idx3: Fin2 (cats.length)) := h idx1.fs idx2.fs idx3.fs
+    simp [getInterleaver] at lm3
+    simp [← areConnectedTriple_iff] at lm3
+    change pmvil.IsAllConnected at lm3
+    rcases idx1 with _ | ⟨idx1⟩
+    <;> rcases idx2 with _ | ⟨idx2⟩
+    <;> rcases idx3 with _ | ⟨idx3⟩
+    <;> simp [getInterleaver]
+    · simp [Interleaver.comp_id]
+    · simp [Interleaver.id_comp]
+    · specialize h Fin2.fz idx2.castSucc idx2.fs
+      have := Interleaver.comp_symm
+
+/-
+theorem whisker_areConnected {cats: List (Interleaver.Cat)} {pmvil: PreMvInterleaver cats} (h: pmvil.IsAllConnected)
+  {cat: Interleaver.Cat} {idx1: Fin2 cats.length} {il: Interleaver cat (cats.get2 idx1)} {idx2: Fin2 cats.length}
+  (req: il.AreConnected (pmvil.getInterleaver idx1 idx2)) (idx3: Fin2 cats.length)
+  : il.AreConnected (pmvil.getInterleaver idx1 idx3) := by
+  rcases pmvil with _ | ⟨cat2,cats,ilMap,pmvil⟩
+  · revert idx1 idx2 idx3
+    simp
+  · dsimp at idx1 idx2 idx3
+    dsimp [IsAllConnected] at h
+    simp [areConnectedTriple_iff] at h
+    have lm3 (idx1 idx2 idx3: Fin2 (cats.length)) := h idx1.fs idx2.fs idx3.fs
+    simp [getInterleaver] at lm3
+    simp [← areConnectedTriple_iff] at lm3
+    change pmvil.IsAllConnected at lm3
+    rcases idx1 with _ | ⟨idx1⟩
+    <;> rcases idx2 with _ | ⟨idx2⟩
+    <;> rcases idx3 with _ | ⟨idx3⟩
+    <;> (simp [getInterleaver] at req ⊢)
+    · assumption
+    · dsimp at il
+      simp [Interleaver.areConnected_iff] at req ⊢
+      simp [Interleaver.id_areShare_eq_true_iff_eq] at req
+      intro x2
+      specialize req x2
+      simp [req]
+      rcases req with ⟨x1, req⟩
+      specialize h Fin2.fz.fs
+-/
+/-
+    rcases idx1 with _ | ⟨idx1⟩
+    <;> rcases idx2 with _ | ⟨idx2⟩
+    <;> rcases idx3 with _ | ⟨idx3⟩
+    <;> (simp [getInterleaver] at req ⊢)
+    · assumption
+    · dsimp at il
+      dsimp [IsAllConnected] at h
+      simp [areConnectedTriple_iff] at h
+      have lm3 (idx1 idx2 idx3: Fin2 (cats.length)) := h idx1.fs idx2.fs idx3.fs
+      simp [getInterleaver] at lm3
+      rcases req with ⟨lm1, lm2⟩
+      simp [Interleaver.id_areShare_eq_true_iff_eq] at lm1 lm2
+      simp [Interleaver.areConnected_iff]
+      intro x2
+      specialize lm2 x2
+      simp [lm2]
+-/
+
+  --dsimp [IsAllConnected] at h
 
 /-
 theorem extend {cats: List (Interleaver.Cat)} {pmvil: PreMvInterleaver cats} (h: pmvil.IsAllConnected)
   (cat: Interleaver.Cat) (idx: Fin2 cats.length) (il: Interleaver cat (cats.get2 idx)) (idx2: Fin2 cats.length) (req: il.AreConnected (pmvil.getInterleaver idx idx2))
   : (pmvil.extend cat idx il).IsAllConnected := by
   revert h
-  dsimp [IsAllConnected, IsConnectedFinset]
-  simp
+  simp [IsAllConnected]
   intro lm1 sIdx1 sIdx2 sIdx3
   rcases sIdx1 with _ | ⟨sIdx1⟩
   <;> rcases sIdx2 with _ | ⟨sIdx2⟩
   <;> rcases sIdx3 with _ | ⟨sIdx3⟩
   <;> (try simp)
   <;> (simp [areConnectedTriple_iff] at ⊢ lm1)
-  · simp [extend_getInterleaver_zero_succ]
+  · simp [extend_getInterleaver_zero_succ, extend_getInterleaver_succ_zero]
+    exact Interleaver.AreConnected.symm_self _
+  · intro lm2
+    simp [extend_getInterleaver_zero_succ]
+    conv =>
+      rhs
+      simp [PreMvInterleaver.extend, PreMvInterleaver.getInterleaver]
+    conv =>
+      lhs
+      rw [Interleaver.comp_symm, Interleaver.symm_symm]
+    refine Interleaver.AreConnected.comp_left ?_ ?_
+    · rw [pmvil.getInterleaver_symm_eq_symm]
 -/
-
+/-
+    by_cases lm3: idx = sIdx3
+    · subst lm3
+      refine Interleaver.AreConnected.comp_symm ?_
+    --
+-/
 
 
 
