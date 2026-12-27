@@ -2,6 +2,7 @@ module
 
 
 public import Nemonuri.Interleaver.Cat
+public import Nemonuri.Interleaver.AreConnected
 public import Nemonuri.Data.List.BuildStep
 
 
@@ -15,109 +16,107 @@ namespace Nemonuri
 universe u
 
 inductive PreMvInterleaver : List (Interleaver.Cat.{u}) → Type (u+1) where
-  | nil (cat: Interleaver.Cat) : PreMvInterleaver [cat]
-  | cons (cat: Interleaver.Cat) (cats: List (Interleaver.Cat)) (ilMap: (idx: Fin2 cats.length) → Interleaver cat (cats.get2 idx)) :
-    PreMvInterleaver cats → PreMvInterleaver (cat::cats)
+  | nil : PreMvInterleaver []
+  | cons (cat: Interleaver.Cat) (ind: cat → Bool)
+         (cats: List (Interleaver.Cat)) (ilMap: (idx: Fin2 cats.length) → Interleaver cat (cats.get2 idx)) :
+         PreMvInterleaver cats → PreMvInterleaver (cat::cats)
 
 
 namespace PreMvInterleaver
 
-instance : IsEmpty (PreMvInterleaver []) where
-  false a := nomatch a
+instance : Inhabited (PreMvInterleaver []) := ⟨.nil⟩
 
-instance (cat: Interleaver.Cat) : Inhabited (PreMvInterleaver [cat]) := ⟨.nil cat⟩
-
-instance (cat: Interleaver.Cat) : Subsingleton (PreMvInterleaver [cat]) where
-  allEq a b := by
-    rcases a with _ | ⟨_,_,_,a⟩
-    <;> rcases b with _ | ⟨_,_,_,b⟩
-    · rfl
-    · revert b; simp only [IsEmpty.forall_iff]
-    · revert a; simp only [IsEmpty.forall_iff]
-    · revert a; simp only [IsEmpty.forall_iff]
+instance : Subsingleton (PreMvInterleaver []) where
+  allEq x1 x2 := by
+    rcases x1
+    rcases x2
+    rfl
 
 
 def count {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) : ℕ :=
   match pmvil with
-  | .nil _ => 0
-  | .cons cat cats _ pmvil => pmvil.count + cats.length
+  | .nil => 0
+  | .cons cat _ cats _ pmvil => pmvil.count + cats.length + 1
 
-theorem count_eq {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) : pmvil.count = (cats.length * (cats.length - 1) / 2) := by
-  generalize lm1: cats.length = cl
-  rcases pmvil with ⟨cat⟩ | ⟨cat, cats, _, pmvil⟩
-  · dsimp at lm1
-    dsimp [count]
-    rewrite [Eq.comm] at lm1
-    subst lm1
-    simp
-  · dsimp at lm1
-    dsimp [count]
-    rewrite [Eq.comm] at lm1
-    subst lm1
-    simp
-    rw [pmvil.count_eq]
-    generalize lm1: cats.length = cl
-    have lm2 x1 x2 := @Nat.mul_left_inj 2 x1 x2 (by simp)
-    rw [← lm2]
-    clear lm2
-    conv =>
+theorem count_eq {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) : pmvil.count = (cats.length * (cats.length + 1) / 2) := by
+  have lm_aux (n: ℕ) : (2 ∣ (n * (n+1))) := by
+    induction n with
+    | zero => simp
+    | succ n lm1 =>
+      dsimp [Dvd.dvd] at ⊢ lm1
+      rcases lm1 with ⟨c1, lm1⟩
       conv =>
-        lhs; rw [Nat.add_mul]; arg 1; rw [Nat.div_mul_cancel ?h1]
-        case h1 => tactic =>
-          dsimp [Dvd.dvd]
-          clear lm1
-          induction cl with
-          | zero => simp; exists 0
-          | succ cl lm1 =>
-            rcases lm1 with ⟨c2, lm1⟩
-            simp
-            simp [Nat.mul_sub] at lm1
-            replace lm1 := congrArg (· + cl) lm1
-            conv at lm1 => lhs; rw [Nat.sub_add_cancel (Nat.le_mul_self cl)]
-            simp [Nat.add_mul, lm1]
-            exists (c2 + cl)
-            omega
+        arg 1
+        ext
+        lhs
+        rw [Nat.add_assoc, Nat.mul_comm, Nat.add_mul, lm1]
+      exists (c1 + (n+1))
       conv =>
         rhs
-        rw [Nat.div_mul_cancel ?h1]
-        case h1 => tactic =>
-          dsimp [Dvd.dvd]
-          clear lm1
-          induction cl with
-          | zero => simp; exists 0
-          | succ cl lm1 =>
-            rcases lm1 with ⟨c2, lm1⟩
-            conv => arg 1; ext; lhs; rw [Nat.mul_comm]; simp [Nat.mul_add]; rw [lm1]
-            exists (c2 + cl + 1)
-            omega
-    rcases cl with _ | ⟨cl⟩
-    · simp
-    · simp [Nat.mul_add, Nat.add_mul]
-      omega
+        rw [Nat.mul_add]
+  rw [← Nat.mul_left_inj (?h1: 2 ≠ 0)]
+  case h1 => simp
+  conv =>
+    rhs
+    rw [Nat.div_mul_cancel (lm_aux _)]
+  induction pmvil with
+  | nil => simp [count]
+  | cons cat _ cats _ pmvil lm1 =>
+    simp [count]
+    conv =>
+      conv =>
+        lhs
+        rw [Nat.add_assoc, Nat.add_mul, lm1]
+        rhs
+        rw [Nat.mul_comm]
+      conv =>
+        rhs
+        rw [Nat.add_assoc, Nat.mul_comm, Nat.add_mul]
+
 
 def getInterleaver {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) (idx1 idx2: Fin2 cats.length) : Interleaver (cats.get2 idx1) (cats.get2 idx2) :=
   match cats, pmvil with
-  | [cat], .nil _ =>
-    match idx1, idx2 with
-    | Fin2.fz, Fin2.fz => (Interleaver.id: Interleaver cat cat)
-  | .cons cat _, .cons _ _ ilMap pmvil =>
-    match idx1, idx2 with
-    | Fin2.fz, Fin2.fz => (Interleaver.id: Interleaver cat cat)
-    | Fin2.fz, Fin2.fs idx2 => ilMap idx2
-    | Fin2.fs idx1, Fin2.fz => (ilMap idx1).symm
-    | Fin2.fs idx1, Fin2.fs idx2 => pmvil.getInterleaver idx1 idx2
+  | [], .nil => False.elim (by dsimp at idx1; contradiction)
+  | cat::cats, .cons _ ind _ ilMap pmvil =>
+  match idx1, idx2 with
+  | Fin2.fz, Fin2.fz => Interleaver.ofIndicator ind
+  | Fin2.fz, Fin2.fs idx2 => ilMap idx2
+  | Fin2.fs idx1, Fin2.fz => (ilMap idx1).symm
+  | Fin2.fs idx1, Fin2.fs idx2 => pmvil.getInterleaver idx1 idx2
+
+
+theorem getInterleaver_symm {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) (idx1 idx2: Fin2 cats.length)
+  : (pmvil.getInterleaver idx1 idx2).symm = (pmvil.getInterleaver idx2 idx1) := by
+  induction pmvil with
+  | nil => dsimp at idx1; contradiction
+  | cons cat ind cats ilMap pmvil lm1 =>
+    dsimp at idx1 idx2
+    rcases idx1 with _ | ⟨idx1⟩
+    <;> rcases idx2 with _ | ⟨idx2⟩
+    <;> simp [getInterleaver]
+    · refine Interleaver.IsSubId.symm_eq_self ?_
+      exact Interleaver.IsSubId.of_ofIndicator _
+    · simp [Interleaver.symm_symm]
+    · exact lm1 idx1 idx2
+
+
+def ofInterleaver {cat1 cat2: Interleaver.Cat} (il: Interleaver cat1 cat2) : PreMvInterleaver [cat1, cat2] :=
+  PreMvInterleaver.cons cat2 il.isSharableRight [] (fun idx => nomatch idx) (.nil)
+  |> .cons cat1 il.isSharableLeft [cat2] (fun idx => match idx with | Fin2.fz => il)
+
+
+def extend {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) (cat: Interleaver.Cat) (idx: Fin2 cats.length) (il: Interleaver cat (cats.get2 idx)) : PreMvInterleaver (cat::cats) :=
+  pmvil.cons cat il.isSharableLeft _ (fun idx2 => ((pmvil.getInterleaver idx2 idx).comp il.symm).symm)
+
+
+
 
 /-
-def getInterleaver {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) (idx1 idx2: Fin2 cats.length) : Interleaver (cats.get2 idx1) (cats.get2 idx2) :=
-  match pmvil, idx1, idx2 with
-  | .nil cat, Fin2.fz, Fin2.fz => (Interleaver.id: Interleaver cat cat)
-  | .cons cat _ _ _, Fin2.fz, Fin2.fz => (Interleaver.id: Interleaver cat cat)
-  | .cons _ _ ilMap _, Fin2.fz, Fin2.fs idx2 => ilMap idx2
-  | .cons _ _ ilMap _, Fin2.fs idx1, Fin2.fz => (ilMap idx1).symm
-  | .cons _ _ _ pmvil, Fin2.fs idx1, Fin2.fs idx2 => pmvil.getInterleaver idx1 idx2
+def extend {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) (cat: Interleaver.Cat) (idx: Fin2 cats.length) (il: Interleaver cat (cats.get2 idx)) : PreMvInterleaver (cat::cats) :=
+  pmvil.cons cat (il.comp il.symm) cats (fun idx2 => ((pmvil.getInterleaver idx2 idx).comp il.symm).symm)
 -/
 
-
+/-
 
 theorem getInterleaver_refl_eq_id {cats: List (Interleaver.Cat)} (pmvil: PreMvInterleaver cats) (idx: Fin2 cats.length) : pmvil.getInterleaver idx idx = Interleaver.id := by
   rcases pmvil with _ | ⟨_,_,_,pmvil⟩
@@ -192,7 +191,7 @@ theorem extend_getInterleaver_succ_zero {cats: List (Interleaver.Cat)} (pmvil: P
     lhs
     rw [← getInterleaver_symm_eq_symm, extend_getInterleaver_zero_succ]
     simp [Interleaver.symm_symm]
-
+-/
 
 end PreMvInterleaver
 

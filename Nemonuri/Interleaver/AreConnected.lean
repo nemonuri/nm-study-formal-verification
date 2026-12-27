@@ -177,8 +177,97 @@ theorem of_comp_symm [DecidableEq T2] (h: (il1.comp il2).AreConnected il2.symm) 
 -/
 
 end AreConnected
---def AreConnected (il1: Interleaver T1 T2) (il2: Interleaver T2 T3) : Prop := ∀(x2: T2), (∃(x1: T1), il1.areShare x1 x2 = .true) ↔ (∃())
 
+
+def IsSubId {T: Type*} (il: Interleaver T T) : Prop := ∀⦃x1 x2: T⦄, (il.areShare x1 x2 = .true) → (x1 = x2)
+
+@[defeq]
+theorem isSubId_def {T: Type*} (il: Interleaver T T)
+  : il.IsSubId = (∀(x1 x2: T), (il.areShare x1 x2 = .true) → (x1 = x2)) :=
+  rfl
+
+
+namespace IsSubId
+
+variable {T: Type*}
+
+theorem areConnected {il: Interleaver T T} (req: il.IsSubId) : il.AreConnected il := by
+  refine ⟨?_, ?_⟩ <;> intro x1 x2 lm1
+  · specialize req lm1
+    subst req
+    exists x2
+  · specialize req lm1
+    subst req
+    exists x1
+
+theorem of_id [DecidableEq T] : (Interleaver.id: Interleaver T T).IsSubId := by
+  intro x1 x2 lm1
+  simp [Interleaver.id] at lm1
+  exact lm1
+
+theorem of_symm_comp [DecidableEq T] (il: Interleaver T T) : (il.comp il.symm).IsSubId := by
+  generalize lm1: (il.comp il.symm) = il2
+  conv at lm1 =>
+    rw [Interleaver.ext_iff]
+    conv => ext; ext; rw [Bool.eq_iff_iff, Interleaver.comp_areShare_eq_true_iff_exists]; simp
+  intro x1 x2 lm2
+  specialize lm1 x1 x2
+  simp [lm2] at lm1
+  rcases lm1 with ⟨x3, lm1, lm3⟩
+  simp [Interleaver.symm_areShare_eq_areShare] at lm3
+  exact il.valid.areShare_leftUnique lm1 lm3
+
+variable {il: Interleaver T T}
+
+theorem symm_eq_self (h: il.IsSubId) : il.symm = il := by
+  apply Interleaver.ext
+  intro x1 x2
+  dsimp [il.symm_areShare_eq_areShare]
+  rw [Bool.eq_iff_iff]
+  constructor
+  <;> (
+    intro lm1
+    specialize h lm1
+    subst h
+    exact lm1)
+
+theorem areShare_eq_flip (h: il.IsSubId) {x1 x2: T} : il.areShare x1 x2 = il.areShare x2 x1 := by
+  conv => lhs; rw [← h.symm_eq_self]; dsimp [Interleaver.symm_areShare_eq_areShare]
+
+
+theorem of_ofIndicator [DecidableEq T] (ind: T → Bool) : (Interleaver.ofIndicator ind).IsSubId := by
+  intro x1 x2 lm1
+  dsimp [Interleaver.ofIndicator] at lm1
+  simp at lm1
+  rcases lm1
+  assumption
+
+
+
+end IsSubId
+
+
+/-
+def IsSelfConnected {T: Type*} (il: Interleaver T T) : Prop := AreConnected il il
+
+@[defeq]
+theorem isSelfConnected_def {T: Type*} {il: Interleaver T T} : il.IsSelfConnected = il.AreConnected il := rfl
+
+namespace IsSelfConnected
+
+variable {T: Type*}
+
+theorem of_id [DecidableEq T] : (Interleaver.id: Interleaver T T).IsSelfConnected := AreConnected.id_id
+
+
+
+theorem of_comp_symm [DecidableEq T] (il: Interleaver T T) : (il.comp il.symm).IsSelfConnected := by
+  dsimp [IsSelfConnected]
+
+
+
+end IsSelfConnected
+-/
 
 
 

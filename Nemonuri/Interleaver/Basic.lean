@@ -25,6 +25,14 @@ def defaultAreShare [DecidableEq α] [DecidableEq β] (sh: Sharer α β) (a: α)
   | .some b2, .some a2 => (decide (a = a2)) && (decide (b = b2))
   | _, _ => .false
 
+def isSharableLeft (sh: Sharer α β) (x: α) : Bool := (sh.shareLeft? x).isSome
+
+def isSharableRight (sh: Sharer α β) (x: β) : Bool := (sh.shareRight? x).isSome
+
+def shareLeft (sh: Sharer α β) (x: α) (req: sh.isSharableLeft x = .true) : β := (sh.shareLeft? x).get req
+
+def shareRight (sh: Sharer α β) (x: β) (req: sh.isSharableRight x = .true) : α := (sh.shareRight? x).get req
+
 end Sharer
 
 
@@ -339,6 +347,29 @@ theorem comp_areShare_eq_true_iff_exists [DecidableEq β] {γ: Type*} (il1: Inte
         have lm5 := il2.valid.areShare_leftUnique lm2 lm4
         subst lm5
         rfl
+
+
+
+set_option linter.unusedTactic false in
+def ofIndicator [DecidableEq α] (ind: α → Bool) : Interleaver α α :=
+  let share (a: α) : Option α := bif ind a then .some a else .none
+  {
+    shareLeft? := share
+    shareRight? := share
+    areShare a1 a2 := (decide (a1 = a2)) && ind a1
+    valid := by
+      constructor <;> (
+        subst share
+        simp
+        intro _ _
+        constructor <;> (
+          rintro ⟨lm1, lm2⟩
+          (try (subst lm2; simp [lm1]))
+          <;> (subst lm1; simp [lm2])
+        )
+      )}
+
+
 
 /-
 theorem symm_comp_self_comp [DecidableEq α] [DecidableEq β] {γ: Type*} (il1: Interleaver α β) (il2: Interleaver β γ) : (il1.symm.comp il1).comp il2 = il2 := by

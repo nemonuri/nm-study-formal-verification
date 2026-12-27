@@ -18,59 +18,34 @@ universe u
 variable {cats: List (Interleaver.Cat.{u})}
 
 
-/-
+
 def AreConnectedTriple (pmvil: PreMvInterleaver cats) (idx1 idx2 idx3: Fin2 cats.length) : Prop :=
   (pmvil.getInterleaver idx1 idx2).AreConnected (pmvil.getInterleaver idx2 idx3)
--/
-
-inductive AreConnectedTriple (pmvil: PreMvInterleaver cats) (idx1 idx2 idx3: Fin2 cats.length) : Prop where
-  | eq_1_2 (req: idx1 = idx2)
-  | eq_2_3 (req: idx2 = idx3)
-  | areConnected (req: (pmvil.getInterleaver idx1 idx2).AreConnected (pmvil.getInterleaver idx2 idx3))
-
-section
-
-variable {pmvil: PreMvInterleaver cats} {idx1 idx2 idx3: Fin2 cats.length}
-
-namespace AreConnectedTriple
-
-theorem areConnected_of_ne_ne (h: pmvil.AreConnectedTriple idx1 idx2 idx3) (req1: idx1 ≠ idx2) (req2: idx2 ≠ idx3) : (pmvil.getInterleaver idx1 idx2).AreConnected (pmvil.getInterleaver idx2 idx3) := by
-  rcases h with _ | _ | _
-  · contradiction
-  · contradiction
-  · assumption
-
-@[simp]
-theorem of_eq_1_2 : pmvil.AreConnectedTriple idx1 idx1 idx2 := .eq_1_2 rfl
-
-@[simp]
-theorem of_eq_2_3 : pmvil.AreConnectedTriple idx1 idx2 idx2 := .eq_2_3 rfl
-
-end AreConnectedTriple
-
-theorem areConnectedTriple_iff : (pmvil.AreConnectedTriple idx1 idx2 idx3) ↔ ((idx1 ≠ idx2) → (idx2 ≠ idx3) → ((pmvil.getInterleaver idx1 idx2).AreConnected (pmvil.getInterleaver idx2 idx3))) := by
-  constructor
-  · intro lm1
-    exact lm1.areConnected_of_ne_ne
-  · intro lm1
-    simp [Decidable.imp_iff_not_or] at lm1
-    rcases lm1 with lm1 | lm1 | lm1
-    · exact .eq_1_2 lm1
-    · exact .eq_2_3 lm1
-    · exact .areConnected lm1
-
-end
 
 
+/-
 def IsConnectedFinset (pmvil: PreMvInterleaver cats) (fs: Finset (Fin2 cats.length)) : Prop :=
   ∀(idx1 idx2 idx3: fs), pmvil.AreConnectedTriple idx1 idx2 idx3
+-/
+
 
 def IsAllConnected (pmvil: PreMvInterleaver cats) : Prop := ∀(idx1 idx2 idx3: Fin2 cats.length), pmvil.AreConnectedTriple idx1 idx2 idx3 --pmvil.IsConnectedFinset Finset.univ
 
 
 namespace IsAllConnected
 
+variable {pmvil: PreMvInterleaver cats}
 
+/-
+theorem isSubId (req: pmvil.IsAllConnected) (idx: Fin2 cats.length) : (pmvil.getInterleaver idx idx).IsSubId := by
+  dsimp [IsAllConnected] at req
+  specialize req idx idx idx
+  dsimp [AreConnectedTriple] at req
+  intro x1 x2 lm1
+-/
+
+
+/-
 theorem of_single {cat: Interleaver.Cat} (pmvil: PreMvInterleaver [cat]) : pmvil.IsAllConnected := by
   rcases pmvil with _ | _
   · dsimp [IsAllConnected]
@@ -102,7 +77,7 @@ theorem getInterleaver_comp {cats: List (Interleaver.Cat)} {pmvil: PreMvInterlea
     · simp [Interleaver.id_comp]
     · specialize h Fin2.fz idx2.castSucc idx2.fs
       have := Interleaver.comp_symm
-
+-/
 /-
 theorem whisker_areConnected {cats: List (Interleaver.Cat)} {pmvil: PreMvInterleaver cats} (h: pmvil.IsAllConnected)
   {cat: Interleaver.Cat} {idx1: Fin2 cats.length} {il: Interleaver cat (cats.get2 idx1)} {idx2: Fin2 cats.length}
