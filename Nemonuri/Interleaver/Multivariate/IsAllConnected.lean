@@ -238,7 +238,7 @@ theorem extend {cats: List Interleaver.Cat} {pmvil: PreMvInterleaver cats} (h: p
     dsimp [AreConnectedTriple] at lm4
     exact lm4
 
-
+/-
 theorem getInterleaver_eq_comp_of_map {cats: List Interleaver.Cat.{u}} {pmvil: PreMvInterleaver cats}
   {cat: Interleaver.Cat} {ind: cat → Bool} {ilMap: (idx: Fin2 cats.length) → Interleaver cat (cats.get2 idx)}
   (h: (pmvil.cons cat ind cats ilMap).IsAllConnected) (idx1 idx2: Fin2 cats.length)
@@ -272,7 +272,7 @@ theorem getInterleaver_eq_comp_of_map {cats: List Interleaver.Cat.{u}} {pmvil: P
     specialize lm4_2 x_2 x2 lm3_2
     rcases lm4_1 with ⟨x2_2, lm4_1⟩
     rcases lm4_2 with ⟨x1_2, lm4_2⟩
-
+-/
 
 
 
@@ -318,7 +318,7 @@ theorem comp_eq_of_zero_succ_succ {cat: Interleaver.Cat} {cats: List Interleaver
 -/
 
 
-
+/-
 def recExtend.{um}
   {motive: (cats: List Interleaver.Cat.{u}) → (pmvil: PreMvInterleaver cats) → pmvil.IsAllConnected → Sort um}
   (nil: motive [] (.nil) (.of_nil _))
@@ -389,6 +389,7 @@ def recExtend.{um}
         · erw [Interleaver.IsSubId.comp_left_eq_left_of_areConnected ?h1 _ lm2]
           case h1 => exact pmvil2_1.getInterleaver_isSubId _
         ·
+-/
 /-
           subst lm3
           simp [getInterleaver] at lm2 ⊢
@@ -431,7 +432,7 @@ def recExtend.{um}
           exact lm6 lm5
       ·
 -/
-    )
+--    )
     --extend cats2 pmvil2
     --have lm1 : pmvil.IsAllConnected := h.of_cons
     --extend cats pmvil lm1 (recExtend nil extend cats pmvil lm1) cat
@@ -540,7 +541,7 @@ theorem getInterleaver_eq_comp {cat: Interleaver.Cat} {ind: cat → Bool} {ilMap
 
 
 
-
+/-
 theorem comp_eq {pmvil: PreMvInterleaver cats} (h: pmvil.IsAllConnected) (idx1 idx2 idx3: Fin2 cats.length)
   : ((pmvil.getInterleaver idx1 idx2).comp (pmvil.getInterleaver idx2 idx3)) = pmvil.getInterleaver idx1 idx3 := by
   induction pmvil with
@@ -591,7 +592,7 @@ theorem comp_eq {pmvil: PreMvInterleaver cats} (h: pmvil.IsAllConnected) (idx1 i
 
 
         --
-
+-/
       --(pmvil.getInterleaver idx3 idx2) _ _ ?_ ?_ |>.mp ?_
 /-
       have lm2 := h idx2.fs idx3.fs Fin2.fz
