@@ -2,7 +2,6 @@ module
 
 public import Mathlib.Logic.Relator
 
-
 @[expose] public section
 
 set_option autoImplicit false
@@ -309,6 +308,12 @@ theorem symm_symm (il: Interleaver α β) : il.symm.symm = il := by
   dsimp [Interleaver.symm]
   simp only [flip_flip]
 
+theorem symm_symm_leftInverse : Function.LeftInverse (Interleaver.symm: Interleaver α β → Interleaver β α) (Interleaver.symm) := by
+  intro _
+  exact symm_symm _
+
+theorem symm_injective : Function.Injective (Interleaver.symm: Interleaver α β → Interleaver β α) := symm_symm_leftInverse.injective
+
 
 theorem id_areShare_eq_true_iff_eq [DecidableEq α] {x1 x2: α} : ((Interleaver.id: Interleaver α α).areShare x1 x2 = .true) ↔ (x1 = x2) := by
   dsimp [Interleaver.id]
@@ -368,6 +373,34 @@ def ofIndicator [DecidableEq α] (ind: α → Bool) : Interleaver α α :=
           <;> (subst lm1; simp [lm2])
         )
       )}
+
+theorem ofIndicator_symm [DecidableEq α] (ind: α → Bool) : (ofIndicator ind).symm = (ofIndicator ind) := by
+  apply Interleaver.ext
+  intro _ _
+  dsimp [Interleaver.symm_areShare_eq_areShare, ofIndicator]
+  rw [Bool.eq_iff_iff]
+  simp
+  constructor
+  · rintro ⟨lm1, lm2⟩
+    subst lm1
+    simp [lm2]
+  · rintro ⟨lm1, lm2⟩
+    subst lm1
+    simp [lm2]
+
+theorem ofIndicator_injective [DecidableEq α] : Function.Injective (ofIndicator: (α → Bool) → _) := by
+  intro ind1 ind2 lm1
+  apply funext
+  intro x
+  conv at lm1 =>
+    rw [Interleaver.ext_iff]
+    ext; ext
+    dsimp [ofIndicator]
+    rw [Bool.eq_iff_iff]
+    simp
+  exact lm1 x x rfl
+
+
 
 
 
