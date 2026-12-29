@@ -139,6 +139,29 @@ protected theorem ext {α β: Type*} {il1 il2: Interleaver α β} (req: ∀a b, 
       exact (req.mp lm3).symm
   · simpa [funext_iff] using req
 
+@[ext]
+protected theorem ext_left {α β: Type*} {il1 il2: Interleaver α β} (req: ∀a, il1.shareLeft? a = il2.shareLeft? a) : il1 = il2 := by
+  apply Interleaver.ext
+  intro x1 x2
+  rw [Bool.eq_iff_iff]
+  rw [← il1.valid.shareLeft?_areShare, ← il2.valid.shareLeft?_areShare]
+  specialize req x1
+  simp [req]
+
+@[ext]
+protected theorem ext_right {α β: Type*} {il1 il2: Interleaver α β} (req: ∀a, il1.shareRight? a = il2.shareRight? a) : il1 = il2 := by
+  apply Interleaver.ext
+  intro x1 x2
+  rw [Bool.eq_iff_iff]
+  rw [← il1.valid.shareRight?_areShare, ← il2.valid.shareRight?_areShare]
+  specialize req x2
+  simp [req]
+
+/-
+  constructor
+  · intro lm1
+     at lm1
+-/
 
 def share? (il: Interleaver α β) (x: Option α) : Option β := x.bind il.shareLeft?
 
@@ -400,7 +423,27 @@ theorem ofIndicator_injective [DecidableEq α] : Function.Injective (ofIndicator
     simp
   exact lm1 x x rfl
 
+theorem comp_symm_eq_ofIndicator_isSharableLeft [DecidableEq α] [DecidableEq β] (il: Interleaver α β) : il.comp il.symm = (ofIndicator il.isSharableLeft) := by
+  apply Interleaver.ext_left
+  intro x
+  dsimp [ofIndicator, Interleaver.comp, share?, Interleaver.symm]
+  generalize lm1: il.shareLeft? x = x2
+  rcases x2 with _ | ⟨x2⟩
+  · simp [Sharer.isSharableLeft]
+    exact lm1
+  · have lm2 := il.valid.shareLeft?_eq_some_iff_shareRight?_eq_some.mp lm1
+    simp [lm2, Sharer.isSharableLeft, lm1]
 
+theorem symm_comp_eq_ofIndicator_isSharableRight [DecidableEq α] [DecidableEq β] (il: Interleaver α β) : il.symm.comp il = (ofIndicator il.isSharableRight) := by
+  have lm1 := comp_symm_eq_ofIndicator_isSharableLeft il.symm
+  conv at lm1 =>
+    simp [Interleaver.symm_symm]
+    rhs
+    unfold Sharer.isSharableLeft
+    dsimp [Interleaver.symm]
+  rw [lm1, ofIndicator_injective.eq_iff]
+  unfold Sharer.isSharableRight
+  rfl
 
 
 
