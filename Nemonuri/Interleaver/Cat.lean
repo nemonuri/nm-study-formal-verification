@@ -45,6 +45,13 @@ theorem carrier_injective : Function.Injective (Cat.carrier.{u}) := by
 instance : CoeSort (Cat.{u}) (Type u) where
   coe x := x.carrier
 
+@[reducible]
+def tensor (cat1 cat2: Cat.{u}) : Cat.{u} where
+  carrier := cat1.carrier × cat2.carrier
+  decidableEq := inferInstance
+
+
+
 
 end Cat
 

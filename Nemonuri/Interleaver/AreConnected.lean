@@ -206,6 +206,17 @@ theorem comp_left_inj [DecidableEq T1] (il1: Interleaver T1 T2) {T3: Type*} (il2
   exact comp_right_inj il1.symm il2.symm il3.symm req1 req2
 
 
+/-
+  rcases h1 with ⟨lm1, lm2⟩
+  rcases h2 with ⟨lm3, lm4⟩
+  constructor
+  · intro x2 x1 lm5
+    specialize lm1 x2 x1 lm5
+    rcases lm1 with ⟨x2_2, lm1⟩
+    specialize lm3 x2_2 x2 lm1
+-/
+    --exact lm3 x2_2 x2 lm1
+
 
 
 /-
@@ -378,6 +389,8 @@ end IsSubId
 
 namespace AreConnected
 
+
+
 variable {T T2: Type*}
 
 theorem of_ofIndicator [DecidableEq T] (ind: T → Bool) : (ofIndicator ind).AreConnected (ofIndicator ind) := (IsSubId.of_ofIndicator ind).areConnected
@@ -409,6 +422,7 @@ theorem of_isSharableRight_ofIndicator [DecidableEq T2] (il: Interleaver T T2) :
   · intro x1 x2 lm1
     simp [il.valid.shareRight?_areShare] at lm1
     exists x2
+
 
 
 end AreConnected

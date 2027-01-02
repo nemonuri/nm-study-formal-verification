@@ -2,6 +2,7 @@ module
 
 public meta import Mathlib.Tactic.Attr.Register
 public import Mathlib.Data.Fin.Fin2
+public import Mathlib.Data.Fin.SuccPred
 
 @[expose] public section
 
@@ -17,6 +18,13 @@ theorem toNat_fz {n: ℕ} : (Fin2.fz: Fin2 (n+1)).toNat = 0 := rfl
 
 @[defeq, typevec]
 theorem toNat_fs {n: ℕ} (x: Fin2 n) : x.fs.toNat = x.toNat + 1 := rfl
+
+theorem castSucc_toNat {n: ℕ} (x: Fin2 n) : x.castSucc.toNat = x.toNat := by
+  induction x
+  <;> dsimp [Fin2.castSucc]
+  · rfl
+  · simp [toNat_fs]
+    assumption
 
 @[ext]
 protected theorem ext_toNat {n: ℕ} {x1 x2: Fin2 n} (req: x1.toNat = x2.toNat) : x1 = x2 := by
@@ -131,6 +139,15 @@ theorem toNat_lt_iff_lt {n: ℕ} (x1 x2: Fin2 n) : (x1.toNat < x2.toNat) ↔ (x1
   <;> rcases x2 with _ | ⟨x2⟩
   <;> (dsimp [typevec]; simp)
   · exact toNat_lt_iff_lt _ _
+
+theorem toNat_eq_toFin_val {n: ℕ} (x: Fin2 n) : x.toNat = x.toFin.val := by
+  induction x with
+  | fz => simp [toNat_fz]
+  | fs _ _ =>
+    simp [toNat_fs]
+    assumption
+
+
 
 @[simp]
 theorem castSucc_lt_succ {n: ℕ} (x: Fin2 n) : x.castSucc < x.fs := by
@@ -299,6 +316,23 @@ theorem not_lt_succ_of_gt_castSucc {n: ℕ} (idx1: Fin2 (n+1)) (idx2: Fin2 n) (r
     conv at lm1 => rw [← succ_le_iff_castSucc_lt]; simp
     have lm2 := Std.lt_of_le_of_lt lm1 req
     simp [Std.lt_irrefl] at lm2
+
+
+theorem ne_iff_lt_or_gt {n: ℕ} (idx1 idx2: Fin2 n) : (idx1 ≠ idx2) ↔ ((idx1 < idx2) ∨ (idx1 > idx2)) := by
+  have lm1 := Std.lt_trichotomy idx1 idx2
+  constructor
+  · intro lm2
+    simpa [lm2] using lm1
+  · intro lm2
+    rcases lm2 with lm2 | lm2
+    · exact Std.ne_of_lt lm2
+    · dsimp [GT.gt] at lm2
+      symm
+      exact Std.ne_of_lt lm2
+
+@[simp]
+theorem not_last_lt {n: ℕ} (idx: Fin2 (n+1)) : ¬(Fin2.last < idx) := by
+  simp [Std.not_lt]
 
 
 
@@ -649,11 +683,8 @@ def castPred {n: ℕ} (idx: Fin2 (n+1)) (req: idx ≠ Fin2.last) : Fin2 n :=
   | n+1, Fin2.fz => Fin2.fz
   | n+1, Fin2.fs idx => (idx.castPred (by dsimp [Fin2.last] at req; simpa using req)).fs
 
-/-
-theorem castSucc_ne_last_iff_ne_last {n: ℕ} (idx: Fin2 (n+1)) : (idx.castSucc ≠ Fin2.last) ↔ (idx ≠ Fin2.last) := by
-  · rcases n with _ | ⟨n⟩
-    · dsimp [castSucc, Fin2.last]
--/
+
+
 
 
 theorem castSucc_castPred {n: ℕ} (idx: Fin2 n) (req: idx.castSucc ≠ Fin2.last) : idx.castSucc.castPred req = idx := by
@@ -689,6 +720,35 @@ theorem castPred_castSucc {n: ℕ} (idx: Fin2 (n+1)) (req: idx ≠ Fin2.last) : 
 
 theorem castPred_succ {n: ℕ} (idx: Fin2 (n+1)) (req: idx ≠ Fin2.last) : (idx.castPred req).fs = idx.fs.castPred (by simpa [Fin2.last] using req) := by
   conv => rhs; unfold castPred; simp
+
+
+theorem ofFin_castSucc {n: ℕ} (idx: Fin n) : (Fin2.ofFin idx).castSucc = Fin2.ofFin idx.castSucc := by
+  induction idx using Fin.succRecOn with
+  | zero =>
+    simp [castSucc]
+  | succ n idx lm1 =>
+    simpa [castSucc] using lm1
+
+
+
+theorem last_ofFin {n: ℕ} : ofFin (Fin.last n) = Fin2.last := by
+  induction n
+  · simp [Fin2.last]
+  · dsimp [Fin2.last]
+    rename_i lm1
+    rw [← lm1, ← Fin2.ofFin_succ]
+    simp
+
+theorem ofFin_ne_last_of_ne_last {n: ℕ} {idx: Fin (n+1)} (req: idx ≠ Fin.last n) : Fin2.ofFin idx ≠ Fin2.last := by
+  intro lm1
+  simp only [← last_ofFin, ← Fin2.equivFin_symm_apply] at lm1
+  rw [Equiv.apply_eq_iff_eq] at lm1
+  contradiction
+
+theorem ofFin_castPred {n: ℕ} (idx: Fin (n+1)) (req: idx ≠ Fin.last n)
+  : (Fin2.ofFin idx).castPred (ofFin_ne_last_of_ne_last req) = Fin2.ofFin (idx.castPred req) := by
+  rw [← Fin2.castSucc_injective.eq_iff]
+  simp [castPred_castSucc, ofFin_castSucc]
 
 
 @[simp]
@@ -769,6 +829,11 @@ def predAboveOfNe {n: ℕ} (p: Fin2 (n+1)) (i: Fin2 (n+1)) (req: p ≠ i) : Fin2
   | Fin2.fz => i.pred req.symm
   | Fin2.fs p => p.predAbove i
 
+theorem predAboveOfNe_eq_dite {n: ℕ} (p: Fin2 (n+1)) (i: Fin2 (n+1)) (req: p ≠ i)
+  : predAboveOfNe p i req = (if h: p = Fin2.fz then i.pred (h ▸ req.symm) else (p.pred h).predAbove i) := by
+  rcases p with _ | ⟨p⟩
+  <;> simp [predAboveOfNe]
+
 theorem succ_succ_predAboveOfNe {n: ℕ} (p: Fin2 (n+1)) (i: Fin2 (n+1)) (req: p ≠ i)
   : predAboveOfNe p.fs i.fs (by simpa using req) = (predAboveOfNe p i req).fs := by
   rcases p with _ | ⟨p⟩
@@ -831,6 +896,23 @@ theorem predAboveOfNe_inj {n: ℕ} (p: Fin2 (n+1)) (i1 i2: Fin2 (n+1)) (req1: p 
   exact lm1 i1 req1 i2 req2
 
 
+theorem predAbove_succAbove_of_ne {n: ℕ} (p: Fin2 n) (i: Fin2 (n+1)) (req: p.fs ≠ i) : p.fs.succAbove (p.predAbove i) = i := by
+  dsimp [predAbove]
+  split_ifs with lm1
+  · rcases i with _ | ⟨i⟩
+    · simp at lm1
+    · simp [Fin2.succAbove]
+      intro lm2
+      rw [← Fin2.succ_le_iff_castSucc_lt] at lm1 lm2
+      have lm3 := Std.Antisymm.antisymm _ _ lm1 lm2
+      contradiction
+  · simp [Fin2.succAbove, Fin2.castPred_castSucc]
+    intro lm2
+    rw [Std.not_lt] at lm1 lm2
+    have lm3 := Std.le_trans lm2 lm1
+    simp [← Std.not_lt] at lm3
+
+
 
 protected def cast {n m: ℕ} (req: n = m) (idx: Fin2 n) : Fin2 m := req ▸ idx
 
@@ -857,6 +939,27 @@ protected theorem cast_eq_cast {n m: ℕ} (req: n = m) (idx: Fin2 n) : (idx.cast
 protected theorem heq_of_cast_eq {n m: ℕ} (idx1: Fin2 n) (idx2: Fin2 m) (req1: n = m) (req2: idx1.cast req1 = idx2) : idx1 ≍ idx2 := by
   rw [Fin2.cast_eq_cast] at req2
   exact heq_of_cast_eq _ req2
+
+protected theorem cast_leftInverse {n m: ℕ} (req: n = m) : Function.LeftInverse (Fin2.cast req.symm) (Fin2.cast req) := by
+  subst req
+  intro _
+  simp
+
+protected theorem cast_eq_iff_eq_cast {n m: ℕ} (req: n = m) (idx1: Fin2 n) (idx2: Fin2 m)
+  : (idx1.cast req = idx2) ↔ (idx1 = idx2.cast req.symm) := by
+  subst req
+  simp
+
+protected theorem cast_toFin_val {n m: ℕ} (req: n = m) (idx: Fin2 n)
+  : (idx.cast req).toFin.val = idx.toFin.val := by
+  subst req
+  simp
+
+protected theorem cast_ofFin {n m: ℕ} (req: n = m) (idx: Fin n)
+  : ((Fin2.ofFin idx).cast req) = Fin2.ofFin (idx.cast req) := by
+  subst req
+  simp
+
 
 /-
 protected theorem cast_of_heq.{um} {n: ℕ}

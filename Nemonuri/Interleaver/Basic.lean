@@ -446,6 +446,53 @@ theorem symm_comp_eq_ofIndicator_isSharableRight [DecidableEq α] [DecidableEq �
   rfl
 
 
+/-
+def prod {α1 β1 α2 β2: Type*} (il1: Interleaver α1 β1) (il2: Interleaver α2 β2) : Interleaver (α1 × α2) (β1 × β2) where
+  shareLeft?
+    | ⟨a1, a2⟩ =>
+      match il1.shareLeft? a1, il2.shareLeft? a2 with
+      | .some b1, .some b2 => .some ⟨b1, b2⟩
+      | _,  _ => .none
+  shareRight?
+    | ⟨b1, b2⟩ =>
+      match il1.shareRight? b1, il2.shareRight? b2 with
+      | .some a1, .some a2 => .some ⟨a1, a2⟩
+      | _, _ => .none
+  areShare
+    | ⟨a1, a2⟩, ⟨b1, b2⟩ => (il1.areShare a1 b1) && (il2.areShare a2 b2)
+  valid := by
+    constructor
+    <;> (simp; intro a1 a2 b1 b2)
+    · have lm1 := il1.valid.shareLeft?_areShare a1
+      have lm2 := il2.valid.shareLeft?_areShare a2
+      rcases lm3: il1.shareLeft? a1 with _ | ⟨b1_1⟩
+      · simp
+        have lm4 := il1.valid.areShare_eq_false_of_shareLeft?_eq_none b1 lm3
+        simp [lm4]
+      · rcases lm4: il2.shareLeft? a2 with _ | ⟨b2_1⟩
+        · simp
+          have lm5 := il2.valid.areShare_eq_false_of_shareLeft?_eq_none b2 lm4
+          simp [lm5]
+        · simp
+          refine and_congr ?_ ?_
+          · constructor
+            · intro lm5
+              subst lm5
+              exact (lm1 b1_1).mp lm3
+            · intro lm5
+-/
+/-
+      by_cases lm3: il1.areShare a1 b1 = true
+      · simp [lm3] at lm1 ⊢
+        simp [lm1]
+        by_cases lm4: il2.areShare a2 b2 = true
+        · simp [lm4] at lm2 ⊢
+          simp [lm2]
+        · simp [lm4] at lm2 ⊢
+-/
+
+
+
 
 /-
 theorem symm_comp_self_comp [DecidableEq α] [DecidableEq β] {γ: Type*} (il1: Interleaver α β) (il2: Interleaver β γ) : (il1.symm.comp il1).comp il2 = il2 := by

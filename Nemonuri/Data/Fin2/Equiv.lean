@@ -404,188 +404,183 @@ theorem perm_symm_coe_eq_invEmbedding_coe {n: ℕ} (perm: Equiv.Perm (Fin2 n))
       chooseDomain_spec perm perm.injective idx,
       Equiv.apply_symm_apply perm]
 
-/-
-theorem symm_insertPerm_eq_erase {n: ℕ} (dom cod: Fin2 (n+1)) (perm: Equiv.Perm (Fin2 n))
-  : (insertToPerm cod dom perm.symm) = (eraseOfPerm )
 
-theorem insertToPerm_symm {n: ℕ} (dom cod: Fin2 (n+1)) (perm: Equiv.Perm (Fin2 n))
-  : (insertToPerm dom cod perm).symm = (insertToPerm cod dom perm.symm) := by
-  rw [← Equiv.symm_bijective.injective.eq_iff]
-  simp
+theorem eraseOfPerm_insertToPerm_leftInverse {n: ℕ} (dom cod: Fin2 (n+1))
+  : Function.LeftInverse (eraseOfPerm dom) (insertToPerm dom cod) := by
+  intro perm
+  simp [insertToPerm, eraseOfPerm]
+  simp [equivOfEmbeddingAndPerm]
+  rw [eraseOfEmbedding_insertToEmbedding_leftInverse dom cod]
   apply Equiv.Perm.ext
   intro idx
-  generalize lm1: cod.insertToPerm dom (Equiv.symm perm) = perm2
-  replace lm1 := lm1.symm
-  rw [← perm2.apply_eq_iff_eq]
-  simp
--/
-  --simp [perm_symm_coe_eq_invEmbedding_coe, invEmbedding]
-  --generalize lm1: cod.insertToHom dom (Equiv.symm perm) = perm2
-  --erw [lm1]
-  --rw [Eq.comm] at lm1
-
-/-
-  apply Equiv.Perm.ext
-  intro idx
-  generalize lm1: dom.insertToPerm cod perm = perm2
-  conv => lhs; rw [perm_symm_coe_eq_invEmbedding_coe]; dsimp [invEmbedding]
-  rw [← perm2.injective.eq_iff,
-      chooseDomain_spec perm2]
-  replace lm1 := lm1.symm
-  subst lm1
-  dsimp [insertToPerm_coe_eq_inserToHom]
-  conv =>
-    rhs
-    arg 4
-    arg 3
-    rw [perm_symm_coe_eq_invEmbedding_coe]
-    dsimp [invEmbedding]
--/
+  dsimp [permOfInjective]
 
 
-
-  --conv => lhs; rw [perm_symm_coe_eq_invEmbedding_coe]; dsimp [invEmbedding]
-
-
-
-
-
-
-
-
-
-    --specialize lm1 (Fin2.eraseOfHom Fin2.last f req)
-
-
-/-
-theorem apply_eq_last_exists_of_injective {n: ℕ} (f: (Fin2 (n+1)) → (Fin2 (n+1))) (req: Function.Injective f) : ∃(dom: Fin2 (n+1)), f dom = Fin2.last := by
-  induction n with
-  | zero =>
-    dsimp at f ⊢
-    exists Fin2.fz
-    subsingleton
-  | succ n lm1 =>
-    let f2 := Fin2.eraseOfHom Fin2.last f req
-    specialize lm1 f2 ?h1
-    case h1 =>
-      subst f2
-      exact Fin2.eraseOfHom_injective Fin2.last f req
-    subst f2
-    dsimp [eraseOfHom] at lm1
--/
-
-/-
-  rcases n with _ | ⟨n⟩
-  · dsimp at f ⊢
-    exists Fin2.fz
-    subsingleton
-  · by_cases lm1: f Fin2.last = Fin2.last
-    · exists Fin2.last
-    · let f2 := Fin2.eraseOfHom Fin2.last f req
--/
-
-/-
-theorem domain_exists_unique_of_injective {n: ℕ} (f: (Fin2 n) → (Fin2 n)) (req: Function.Injective f) (cod: Fin2 n) : ∃!(dom: Fin2 n), f dom = cod := by
-  suffices lm1: ∃(dom: Fin2 n), f dom = cod from by
-    rcases lm1 with ⟨dom, lm1⟩
-    refine ExistsUnique.intro dom lm1 ?_
-    intro dom2
-    simp [← lm1]
-    exact req.eq_iff.mp
-  induction n with
-  | zero => contradiction
-  | succ n lm1 =>
-    rcases cod with _ | ⟨cod⟩
-    ·
--/
-  --have lm1: ∃(dom: Fin2 n), f dom = cod := by
-  --  rca
-  --refine ExistsUnique.intro ?_ ?_ ?_
-
-
-
-/-
-def invFunOfInjective {n: ℕ} (f: (Fin2 n) → (Fin2 n)) (req: Function.Injective f) (idx: Fin2 n) : Fin2 n :=
-  (Fin2.funToList f).get2 idx
--/
-
-/-
-theorem insertToPerm_leftInverse {n: ℕ} (dom cod: Fin2 (n+1)) (perm: Equiv.Perm (Fin2 n)) : Function.LeftInverse (insertToHom cod dom perm.symm) (insertToHom dom cod perm) := by
-  rcases n with _ | ⟨n⟩
-  · dsimp [Function.LeftInverse]
-    revert dom cod
-    simp
-    intro
-    subsingleton
-  · intro dom2
-    generalize lm1: dom.insertToHom cod perm dom2 = dom2_1
-    rcases dom with _ | ⟨dom⟩
-    <;> rcases cod with _ | ⟨cod⟩
-    · unfold insertToHom
+@[elab_as_elim]
+def recRevInsertToPerm.{um}
+  {motive: (n: ℕ) → (perm: Equiv.Perm (Fin2 n)) → Sort um}
+  (zero: motive 0 perm0)
+  (succ: (n: ℕ) → (perm: Equiv.Perm (Fin2 n)) → motive n perm → (dom: Fin2 (n+1)) → motive (n+1) (insertToPerm dom Fin2.last perm))
+  (n: ℕ) (perm: Equiv.Perm (Fin2 n))
+  : motive n perm :=
+  match n with
+  | 0 => zero |> cast (by congr; subsingleton)
+  | n+1 =>
+    let dom : Fin2 (n+1) := (perm.symm Fin2.last)
+    let perm2 : Equiv.Perm (Fin2 n) := eraseOfPerm dom perm
+    succ n perm2 (recRevInsertToPerm zero succ n perm2) dom |> cast (by
+      congr
+      apply Equiv.Perm.ext
+      intro idx
+      simp [Fin2.insertToPerm_coe_eq_inserToHom]
+      dsimp [insertToHom]
       split_ifs with lm2
-      · replace lm2 := lm2.symm
-        subst lm2
-        rcases dom2 with _ | ⟨dom2⟩
-        · rfl
-        · conv at lm1 => unfold insertToHom; simp [succAbove]
-          solve_by_elim
-      · rcases dom2_1 with _ | ⟨dom2_1⟩
-        · contradiction
-        · simp [predAboveOfNe]
-          clear lm2
-          rcases dom2 with _ | ⟨dom2⟩
-          · conv at lm1 => unfold insertToHom; simp
-            solve_by_elim
-          · conv at lm1 => unfold insertToHom; simp [succAbove]
-            simp [succAbove]
-            replace lm1 := lm1.symm
-            subst lm1
-            simp [predAboveOfNe]
-    ·
-      unfold insertToHom
--/
-/-
-      split_ifs with lm2
-      · replace lm2 := lm2.symm
-        subst lm2
-        rcases dom2 with _ | ⟨dom2⟩
-        · rfl
-        · conv at lm1 => unfold insertToHom; simp [predAboveOfNe, succAbove]
-          split_ifs at lm1 with lm2
-          · simp [lm1, Std.lt_irrefl] at lm2
-          · simp at lm1
-            simp [lm1] at lm2
-      · simp [predAboveOfNe]
-        rcases dom2 with _ | ⟨dom2⟩
-        · conv at lm1 => unfold insertToHom; simp
-          contradiction
-        · conv at lm1 => unfold insertToHom; simp [predAboveOfNe, succAbove]
-          simp [succAbove]
-          rcases dom2_1 with _ | ⟨dom2_1⟩
-          · split_ifs at lm1 with lm3
-            · simp [predAbove]
-              rw! [← lm1]
-              simp [castSucc_castPred]
-          · split_ifs at lm1 with lm3
-            · simp [predAbove]
-              rw [← lm1]
-              simp [castSucc_castPred]
-              rw [← perm.apply_eq_iff_eq]
-              simp
-              intro lm4
-              simp [lm1] at lm3
-              generalize lm5: perm dom2 = dom3 at lm1
-              rcases dom3 with _ | ⟨dom3⟩
-              <;> dsimp [castSucc] at lm1
+      · subst dom
+        simp [← lm2]
+      · simp [succAbove]
+        have (eq := lm3) dom_1 := dom
+        subst dom
+        simp [← lm3]
+        have (eq := lm4) perm2_1 := perm2
+        subst perm2
+        simp [← lm4]
+        simp [← lm3] at lm4
+        rw [Fin2.predAboveOfNe_eq_dite]
+        split_ifs with lm5
+        · subst lm5
+          simp [← lm3] at lm2
+          rcases idx with _ | ⟨idx⟩
+          · contradiction
+          · simp
+            subst lm4
+            dsimp [Fin2.eraseOfPerm_coe_eq_eraseOfHom, Fin2.eraseOfHom]
+            rw [Fin2.predAboveOfNe_eq_dite]
+            split_ifs with lm6
+            · simp [succAbove]
+              replace lm3 := congrArg perm lm3
+              simp [lm6] at lm3
+              rcases n with _ | ⟨n⟩
               · contradiction
-              · simp at lm1
-                replace lm1 := lm1.symm
-                subst lm1
-                have lm6 := Std.lt_trans lm3 lm4
--/
+              · dsimp [Fin2.last] at lm3
+                contradiction
+            · simp [succAbove]
+              conv =>
+                arg 1
+                arg 1
+                arg 1
+                simp [lm3]
+              rcases n with _ | ⟨n⟩
+              · contradiction
+              · dsimp [Fin2.last]
+                simp [predAbove]
+                rw [dite_eq_right ?hnc]
+                case hnc =>
+                  intro lm7
+                  clear lm2
+                  conv at lm2 =>
+                    rw [← perm.apply_eq_iff_eq]
+                    simp [Fin2.ne_iff_lt_or_gt]
+                    dsimp [Fin2.last]
+                  exact Fin2.not_lt_succ_of_gt_castSucc _ _ lm2 lm7
+                simp [Fin2.castPred_castSucc]
+        · rcases dom_1 with _ | ⟨dom⟩
+          · contradiction
+          · simp [lm4, Fin2.eraseOfPerm_coe_eq_eraseOfHom]
+            simp [Fin2.eraseOfHom]
+            conv =>
+              lhs
+              arg 1
+              arg 1
+              simp [lm3]
+            rcases n with _ | ⟨n⟩
+            · contradiction
+            · dsimp [Fin2.last]
+              erw [predAboveOfNe_eq_dite]
+              simp
+              rw [Fin2.predAbove_succAbove_of_ne _ _ ?h1]
+              case h1 =>
+                simp [← lm3] at lm2
+                exact lm2
+              simp [predAbove]
+              rw [dite_eq_right ?hc]
+              case hc =>
+                intro lm6
+                conv at lm2 =>
+                  rw [← perm.apply_eq_iff_eq]
+                  simp [Fin2.ne_iff_lt_or_gt]
+                  dsimp [Fin2.last]
+                exact Fin2.not_lt_succ_of_gt_castSucc _ _ lm2 lm6
+              simp [Fin2.castPred_castSucc] )
+
+
+@[elab_as_elim]
+def recRevInsertToPermOn.{um}
+  {motive: (n: ℕ) → (perm: Equiv.Perm (Fin2 n)) → Sort um}
+  {n: ℕ} (perm: Equiv.Perm (Fin2 n))
+  (zero: motive 0 perm0)
+  (succ: (n: ℕ) → (perm: Equiv.Perm (Fin2 n)) → motive n perm → (dom: Fin2 (n+1)) → motive (n+1) (insertToPerm dom Fin2.last perm))
+  : motive n perm :=
+  recRevInsertToPerm zero succ n perm
 
 
 
+
+@[elab_as_elim]
+def recInsertToPerm.{um}
+  {motive: (n: ℕ) → (perm: Equiv.Perm (Fin2 n)) → Sort um}
+  (zero: motive 0 perm0)
+  (succ: (n: ℕ) → (perm: Equiv.Perm (Fin2 n)) → motive n perm → (dom: Fin2 (n+1)) → motive (n+1) (insertToPerm dom Fin2.fz perm))
+  (n: ℕ) (perm: Equiv.Perm (Fin2 n))
+  : motive n perm :=
+  match n with
+  | 0 => zero |> cast (by congr; subsingleton)
+  | n+1 =>
+    let dom : Fin2 (n+1) := (perm.symm Fin2.fz)
+    let perm2 : Equiv.Perm (Fin2 n) := eraseOfPerm dom perm
+    succ n perm2 (recInsertToPerm zero succ n perm2) dom |> cast (by
+      congr
+      apply Equiv.Perm.ext
+      intro idx
+      simp [Fin2.insertToPerm_coe_eq_inserToHom]
+      dsimp [insertToHom]
+      split_ifs with lm1
+      · subst dom
+        simp [← lm1]
+      · rw [Fin2.predAboveOfNe_eq_dite]
+        split_ifs with lm2
+        · subst dom
+          simp [Fin2.succAbove]
+          subst perm2
+          simp [lm2, Fin2.eraseOfPerm_coe_eq_eraseOfHom]
+          dsimp [Fin2.eraseOfHom]
+          simp [Fin2.succAbove]
+          replace lm2 := congrArg perm lm2
+          simp at lm2
+          simp [← lm2, Fin2.predAboveOfNe_eq_dite]
+        · simp [Fin2.succAbove]
+          subst dom perm2
+          simp [Fin2.eraseOfPerm_coe_eq_eraseOfHom, Fin2.eraseOfHom]
+          erw [Fin2.predAboveOfNe_eq_dite]
+          simp
+          have (eq := lm3) dom := perm.symm Fin2.fz
+          simp [← lm3]
+          rcases dom with _ | ⟨dom⟩
+          · simp [← lm3] at lm2
+          · simp
+            refine Fin2.predAbove_succAbove_of_ne _ _ ?_
+            intro lm4
+            simp [← lm4, lm3] at lm1 )
+
+
+
+@[elab_as_elim]
+def recInsertToPermOn.{um}
+  {motive: (n: ℕ) → (perm: Equiv.Perm (Fin2 n)) → Sort um}
+  {n: ℕ} (perm: Equiv.Perm (Fin2 n))
+  (zero: motive 0 perm0)
+  (succ: (n: ℕ) → (perm: Equiv.Perm (Fin2 n)) → motive n perm → (dom: Fin2 (n+1)) → motive (n+1) (insertToPerm dom Fin2.fz perm))
+  : motive n perm :=
+  recInsertToPerm zero succ n perm
 
 
 
@@ -593,68 +588,19 @@ theorem insertToPerm_leftInverse {n: ℕ} (dom cod: Fin2 (n+1)) (perm: Equiv.Per
 
 
 /-
-
-    rcases dom2 with _ | ⟨dom2⟩
-    · generalize lm1: dom.insertToHom cod perm Fin2.fz = dom2
+theorem eraseOfPerm_insertToPerm_rightInverse {n: ℕ} (dom: Fin2 (n+1))
+  : Function.RightInverse (eraseOfPerm dom)
 -/
+
 
 
 /-
-def insertToPerm {n: ℕ} (dom cod: Fin2 (n+1)) (perm: Equiv.Perm (Fin2 n)) : Equiv.Perm (Fin2 (n+1)) where
-  toFun := insertToHom dom cod perm
-  invFun := insertToHom cod dom perm.symm
-  left_inv dom2 := by
-    generalize lm1: dom.insertToHom cod perm dom2 = cod2
-    dsimp [insertToHom] at lm1
-    split_ifs at lm1 with lm2
-    · subst lm1 lm2
-      simp [insertToHom]
-    · simp [insertToHom]
-      generalize lm3: (perm (dom.predAboveOfNe dom2 lm2)) = dom3 at lm1
-      split_ifs with lm4
-      · subst lm4
-        dsimp [succAbove] at lm1
-        split_ifs at lm1 with lm4
-        · simp [lm1, Std.lt_irrefl] at lm4
-        · simp [← lm1] at lm4
-      · generalize lm5: perm.symm (cod.predAboveOfNe cod2 lm4) = cod3
-        dsimp [succAbove]
-        split_ifs with lm6
-        · dsimp [succAbove] at lm1
-          split_ifs at lm1 with lm7
-          · rcases cod with _ | ⟨cod⟩
-            · simp at lm7
-            · rcases dom with _ | ⟨dom⟩
-              · simp at lm6
-              · simp [predAboveOfNe] at lm3 lm5
-                refine Std.eq_of_not_lt_of_not_gt ?_ ?_
-                · rw [Std.not_lt]
-                  rewrite [Eq.comm] at lm3 lm5
-                  subst lm3 lm5 lm1
-                  dsimp [predAbove]
-            --replace lm1 := lm1.symm
-            --subst lm1
-          --subst lm3
+theorem eraseOfEmbedding_insertToEmbedding_leftInverse {n: ℕ} (dom cod: Fin2 (n+1))
+  : Function.LeftInverse (eraseOfEmbedding dom) (insertToEmbedding dom cod) := by
 -/
 
 
-/-
-    rcases lm1: compare dom dom2
-    · unfold insertToHom
-      rw! [lm1]
-      simp
-      have (eq := lm2) cod2 := (perm (dom2.pred ?h1)).fs
-      case h1 => as_aux_lemma =>
-        intro lm1_1; subst lm1_1; simp [Std.compare_eq_lt] at lm1
-      rw! [← lm2]
-      have (eq := lm3) ord := compare cod cod2
-      rcases ord
-      <;> (rw! [← lm3]; simp)
-      <;> (replace lm3 := lm3.symm)
-      · simp at lm3
-        simp [Std.compare_eq_lt] at lm1
-        subst lm2 lm3
--/
+
 
 
 end Fin2
